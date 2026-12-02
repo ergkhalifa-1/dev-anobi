@@ -4,7 +4,7 @@ import {
   Bell,
   Bookmark,
   Feather,
-  Info,
+  Home,
   LogIn,
   LogOut,
   Mail,
@@ -25,7 +25,7 @@ import RightSidebar from './RightSidebar.jsx';
 
 /** Navigation items; the Profile link follows the current handle. */
 export const navItems = (handle) => [
-  { to: '/', label: 'About', icon: Info, end: true },
+  { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/explore', label: 'Explore Projects', icon: FolderGit2 },
   { to: '/github', label: 'GitHub', icon: Github },
   { to: '/notifications', label: 'Notifications', icon: Bell },

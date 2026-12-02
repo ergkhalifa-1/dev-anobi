@@ -1,8 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { useApp } from './state.jsx';
 import { Spinner } from './components/ui.jsx';
 import Layout from './components/Layout.jsx';
-import AboutPage from './pages/AboutPage.jsx';
+import Home from './pages/Home.jsx';
 import Profile from './pages/Profile.jsx';
 import Explore from './pages/Explore.jsx';
 import PostDetail from './pages/PostDetail.jsx';
@@ -16,10 +16,7 @@ export default function App() {
   return (
     <Layout>
       <Routes>
-        {/* About is the landing page; old /about and /home links land there too. */}
-        <Route path="/" element={<AboutPage />} />
-        <Route path="/about" element={<Navigate to="/" replace />} />
-        <Route path="/home" element={<Navigate to="/" replace />} />
+        <Route path="/" element={<Home />} />
         <Route path="/explore" element={<Explore />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/messages" element={<Messages />} />
