@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { User, Post, Project, Message, Profile } from './models.js';
+import { User, Post, Project, Message, Profile, GitHubRepo } from './models.js';
+import { getUsername } from './github/sync.js';
 import { signToken, optionalAuth, requireAdmin } from './auth.js';
 import { addToStack, newItems, skillsOf } from './stack.js';
 
@@ -262,15 +263,30 @@ function isValidTimezone(tz) {
   }
 }
 
-function toClientProfile(doc) {
-  if (!doc) return {};
-  const { _id, __v, key, createdAt, stackSynced, ...rest } = doc.toObject();
-  return rest;
+// Profile stats named like these are counted live, not typed in.
+const AUTO_STAT = /^\s*(projects?|repos?|repositories|github repos(itories)?)\s*$/i;
+
+/**
+ * Stats shown on the profile: Projects (projects in the portfolio) and
+ * Repositories (repos synced from GitHub) are counted live; the rest
+ * (e.g. "Years coding") are the ones typed in Edit profile.
+ */
+async function liveStats(saved = []) {
+  const manual = saved.filter((s) => !AUTO_STAT.test(s.label || ''));
+  const [projects, repos, username] = await Promise.all([Project.countDocuments(), GitHubRepo.countDocuments(), getUsername()]);
+  const auto = [{ value: projects, label: projects === 1 ? 'Project' : 'Projects', auto: true }];
+  if (username) auto.push({ value: repos, label: repos === 1 ? 'Repository' : 'Repositories', auto: true });
+  return [...auto, ...manual].slice(0, 4);
+}
+
+async function toClientProfile(doc) {
+  const { _id, __v, key, createdAt, stackSynced, ...rest } = doc ? doc.toObject() : {};
+  return { ...rest, stats: await liveStats(rest.stats) };
 }
 
 router.get(
   '/profile',
-  wrap(async (_req, res) => res.json(toClientProfile(await Profile.findOne({ key: 'main' }))))
+  wrap(async (_req, res) => res.json(await toClientProfile(await Profile.findOne({ key: 'main' }))))
 );
 
 router.patch(
@@ -309,7 +325,13 @@ router.patch(
       update.experience = update.experience.map((e) => ({ ...e, skills: (e.skills || []).slice(0, 15) }));
     }
     if (Array.isArray(update.stack)) update.stack = update.stack.slice(0, 50);
-    if (Array.isArray(update.stats)) update.stats = update.stats.slice(0, 4);
+    if (Array.isArray(update.stats)) {
+      // Only typed-in stats are stored; Projects / Repositories are always counted live.
+      update.stats = update.stats
+        .filter((s) => !s?.auto && !AUTO_STAT.test(s?.label || ''))
+        .map(({ value, label }) => ({ value, label }))
+        .slice(0, 2);
+    }
     const before = 'experience' in update ? await Profile.findOne({ key: 'main' }).lean() : null;
     let doc = await Profile.findOneAndUpdate({ key: 'main' }, { $set: update }, { new: true, upsert: true, runValidators: true });
     if ('experience' in update) {
@@ -317,7 +339,7 @@ router.patch(
       const added = await addToStack(newItems(skillsOf(before?.experience), skillsOf(update.experience)));
       if (added.length) doc = await Profile.findOne({ key: 'main' });
     }
-    res.json(toClientProfile(doc));
+    res.json(await toClientProfile(doc));
   })
 );
 

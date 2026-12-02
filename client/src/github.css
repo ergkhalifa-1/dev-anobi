@@ -1275,3 +1275,19 @@ a.small-link:hover {
 .project-embed:hover .embed-media .fit-bg {
   transform: scale(1.15);
 }
+
+/* Edit profile: stats the server counts automatically */
+.auto-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  color: var(--text-2);
+}
+.auto-stats strong {
+  color: var(--text);
+}
+.auto-stats .field-hint {
+  flex-basis: 100%;
+  font-size: 12px;
+}

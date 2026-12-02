@@ -293,6 +293,7 @@ function ProjectForm({ initial, onClose, onSaved, onDeleted }) {
     setBusy(true);
     try {
       await api.deleteProject(initial._id);
+      reloadProfile?.(); // project count on the profile
       onDeleted(initial._id);
     } catch (err) {
       setError(err.message);

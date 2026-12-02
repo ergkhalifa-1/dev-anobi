@@ -85,7 +85,11 @@ const toForm = (p) => ({
   statusLabel: p.status?.label || '',
   statusDetail: p.status?.detail || '',
   stack: (p.stack || []).map((s) => s.name).join(', '),
-  stats: [0, 1, 2].map((i) => ({ value: String(p.stats?.[i]?.value ?? ''), label: p.stats?.[i]?.label || '' })),
+  // Projects / Repositories are counted by the server; only the others are typed in.
+  stats: [0, 1].map((i) => {
+    const typed = (p.stats || []).filter((s) => !s.auto);
+    return { value: String(typed[i]?.value ?? ''), label: typed[i]?.label || '' };
+  }),
   avatar: p.avatar || '',
   banner: p.banner || '',
 });
@@ -238,6 +242,16 @@ export default function EditProfile({ open, onClose, onSaved }) {
           <Field label="Status" value={form.statusLabel} onChange={set('statusLabel')} max={40} placeholder="Open to work" />
           <Field label="Status details" value={form.statusDetail} onChange={set('statusDetail')} max={80} />
           <Field label="Tech stack" value={form.stack} onChange={set('stack')} hint="Separate with commas, e.g. Node.js, React, MongoDB" />
+          <div className="auto-stats">
+            {(profile.stats || [])
+              .filter((s) => s.auto)
+              .map((s) => (
+                <span key={s.label} className="auto-stat">
+                  <strong>{s.value}</strong> {s.label}
+                </span>
+              ))}
+            <span className="field-hint">Counted automatically from your projects and synced GitHub repositories.</span>
+          </div>
           <div className="edit-stats">
             {form.stats.map((s, i) => (
               <div key={i} className="edit-stat">
@@ -248,7 +262,7 @@ export default function EditProfile({ open, onClose, onSaved }) {
                   onChange={(v) => setForm((f) => ({ ...f, stats: f.stats.map((x, j) => (j === i ? { ...x, value: v } : x)) }))}
                 />
                 <Field
-                  label={`Stat ${i + 1}`}
+                  label={i === 0 ? 'Other stat (e.g. Years coding)' : 'Other stat'}
                   value={s.label}
                   max={20}
                   onChange={(v) => setForm((f) => ({ ...f, stats: f.stats.map((x, j) => (j === i ? { ...x, label: v } : x)) }))}
