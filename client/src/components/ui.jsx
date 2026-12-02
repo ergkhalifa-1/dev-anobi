@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Menu, X } from 'lucide-react';
 import { initials } from '../config/profile.js';
-import { useProfile } from '../state.jsx';
+import { useApp, useProfile } from '../state.jsx';
 
 export function Logo({ size = 30 }) {
   return (
@@ -37,6 +37,21 @@ export function Verified() {
   return <BadgeCheck className="verified" size={18} aria-label="Verified" />;
 }
 
+/** Mobile-only button that opens the side drawer (hidden above 500px). */
+export function MenuButton() {
+  const { drawerOpen, setDrawerOpen } = useApp();
+  return (
+    <button
+      className="icon-btn mobile-menu-btn"
+      onClick={() => setDrawerOpen(true)}
+      aria-label="Open menu"
+      aria-expanded={drawerOpen}
+    >
+      <Menu size={22} />
+    </button>
+  );
+}
+
 /** Sticky, translucent page header (title row). */
 export function PageHeader({ title, subtitle, back = false, children }) {
   const navigate = useNavigate();
@@ -52,6 +67,7 @@ export function PageHeader({ title, subtitle, back = false, children }) {
           <h1>{title}</h1>
           {subtitle && <div className="page-header-sub">{subtitle}</div>}
         </div>
+        <MenuButton />
       </div>
       {children}
     </header>

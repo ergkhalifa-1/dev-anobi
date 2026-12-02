@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useApp, useProfile } from '../state.jsx';
-import { Avatar, Logo, PageHeader, Tabs } from '../components/ui.jsx';
+import { Link } from 'react-router-dom';
+import { useProfile } from '../state.jsx';
+import { Avatar, Logo, MenuButton, PageHeader, Tabs } from '../components/ui.jsx';
 import Composer from '../components/Composer.jsx';
 import Feed from '../components/Feed.jsx';
 import { CommitList } from './GitHub.jsx';
@@ -9,7 +10,6 @@ const TABS = ['For you', 'Projects', 'Lessons', 'GitHub'];
 
 export default function Home() {
   const profile = useProfile();
-  const { setDrawerOpen } = useApp();
   const [tab, setTab] = useState(TABS[0]);
   const filter = tab === 'Projects' ? (p) => p.kind === 'project' : tab === 'Lessons' ? (p) => p.kind === 'lesson' : null;
 
@@ -18,11 +18,11 @@ export default function Home() {
       <PageHeader title="Home">
         {/* Mobile-only header row: avatar opens the drawer, logo centred */}
         <div className="mobile-top">
-          <button className="mobile-avatar" onClick={() => setDrawerOpen(true)} aria-label="Open menu">
+          <Link to={`/${profile.handle}`} className="mobile-avatar" aria-label="Profile">
             <Avatar size={32} />
-          </button>
+          </Link>
           <Logo size={26} />
-          <span className="mobile-top-spacer" />
+          <MenuButton />
         </div>
         <Tabs tabs={TABS} active={tab} onChange={setTab} />
       </PageHeader>

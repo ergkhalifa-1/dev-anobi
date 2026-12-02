@@ -536,6 +536,9 @@ a.link:hover {
 .mobile-top {
   display: none;
 }
+.mobile-menu-btn {
+  display: none !important;
+}
 .header-search {
   padding: 0 16px 8px;
 }
@@ -1592,6 +1595,17 @@ a.widget-row:hover {
   }
   .mobile-top-spacer {
     width: 32px;
+  }
+  .mobile-menu-btn {
+    display: inline-flex !important;
+    flex-shrink: 0;
+  }
+  .page-header-row .mobile-menu-btn {
+    margin-left: auto;
+    margin-right: -8px;
+  }
+  .page-header-row {
+    gap: 24px;
   }
   .desktop-composer {
     display: none;
