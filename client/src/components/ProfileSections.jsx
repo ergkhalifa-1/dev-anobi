@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { initials } from '../config/profile.js';
 import { useApp } from '../state.jsx';
 import { Empty, Modal, formatInTz } from './ui.jsx';
+import { ContactEditor, ContactItem } from './Contacts.jsx';
 
 // ---------- helpers ----------
 const monthLabel = (ym) =>
@@ -507,11 +508,12 @@ export function WorkExperience() {
 }
 
 // ---------- About ----------
-function AboutBlock({ title, children }) {
+function AboutBlock({ title, children, action }) {
   return (
     <section className="gh-section about-block">
       <div className="gh-section-head">
         <h2>{title}</h2>
+        {action}
       </div>
       {children}
     </section>
@@ -520,6 +522,7 @@ function AboutBlock({ title, children }) {
 
 export function About({ onEdit }) {
   const { profile, isAdmin } = useApp();
+  const [editingContact, setEditingContact] = useState(false);
   const areas = (profile.stack || []).reduce((acc, s) => {
     const key = s.area || 'Other';
     (acc[key] ||= []).push(s.name);
@@ -592,7 +595,16 @@ export function About({ onEdit }) {
         </AboutBlock>
       )}
 
-      <AboutBlock title="Contact">
+      <AboutBlock
+        title="Contact"
+        action={
+          isAdmin && (
+            <button className="icon-btn small" aria-label="Edit contact" title="Edit contact" onClick={() => setEditingContact(true)}>
+              <Pencil size={16} />
+            </button>
+          )
+        }
+      >
         <ul className="facts">
           {profile.email && (
             <li>
@@ -610,7 +622,7 @@ export function About({ onEdit }) {
               </a>
             </li>
           )}
-          {profile.githubUsername && (
+          {profile.githubUsername && !(profile.contacts || []).some((c) => c.type === 'github') && (
             <li>
               <Github size={18} />
               <Link className="link" to="/github">
@@ -618,11 +630,20 @@ export function About({ onEdit }) {
               </Link>
             </li>
           )}
+          {(profile.contacts || []).map((c, i) => (
+            <ContactItem key={`${c.type}-${i}`} contact={c} />
+          ))}
         </ul>
+        {isAdmin && !(profile.contacts || []).length && (
+          <button className="link small-link about-edit" onClick={() => setEditingContact(true)}>
+            <Plus size={14} /> Add LinkedIn, X, WhatsApp…
+          </button>
+        )}
         <Link to="/messages" className="btn btn-primary about-cta">
           Send a message
         </Link>
       </AboutBlock>
+      {editingContact && <ContactEditor open onClose={() => setEditingContact(false)} />}
     </>
   );
 }

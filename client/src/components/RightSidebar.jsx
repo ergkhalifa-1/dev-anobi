@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, GitCommitHorizontal, Mail, Github } from 'lucide-react';
+import { Search, GitCommitHorizontal, Globe, Mail, Github } from 'lucide-react';
+import { CONTACT_TYPES, ContactIcon, contactHref, contactText } from './Contacts.jsx';
 import { useApp, useProfile } from '../state.jsx';
 import { api, isOffline } from '../api.js';
 import { Avatar, Verified, relTime } from './ui.jsx';
@@ -171,10 +172,30 @@ export default function RightSidebar() {
           <Mail size={18} className="muted" />
           <span className="row-title">Send a message</span>
         </Link>
-        <a href={profile.websiteUrl} target="_blank" rel="noreferrer" className="widget-row activity">
-          <Github size={18} className="muted" />
-          <span className="row-title">{profile.website}</span>
-        </a>
+        {profile.website && (
+          <a href={profile.websiteUrl} target="_blank" rel="noreferrer" className="widget-row activity">
+            <Globe size={18} className="muted" />
+            <span className="row-title">{profile.website}</span>
+          </a>
+        )}
+        {(profile.contacts || []).length > 0 && (
+          <div className="contact-icons">
+            {profile.contacts.map((c, i) => {
+              const href = contactHref(c);
+              const label = `${CONTACT_TYPES[c.type]?.label || 'Link'}: ${contactText(c)}`;
+              const external = href && /^https?:/.test(href);
+              return href ? (
+                <a key={i} href={href} className="icon-btn outlined" aria-label={label} title={label} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+                  <ContactIcon type={c.type} />
+                </a>
+              ) : (
+                <span key={i} className="icon-btn outlined" title={label} aria-label={label}>
+                  <ContactIcon type={c.type} />
+                </span>
+              );
+            })}
+          </div>
+        )}
       </Widget>
 
       <footer className="right-footer">

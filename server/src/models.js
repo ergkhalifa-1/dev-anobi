@@ -2,6 +2,12 @@ import mongoose from 'mongoose';
 
 const { Schema, model } = mongoose;
 
+// Contact link types; keep in sync with client/src/components/Contacts.jsx.
+export const CONTACT_TYPES = [
+  'linkedin', 'x', 'github', 'whatsapp', 'tiktok', 'instagram', 'facebook',
+  'youtube', 'telegram', 'discord', 'phone', 'email', 'website', 'other',
+];
+
 const userSchema = new Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -88,6 +94,14 @@ const profileSchema = new Schema(
     stats: [{ _id: false, value: { type: Number, min: 0 }, label: { type: String, maxlength: 20 } }],
     stack: [{ _id: false, name: { type: String, maxlength: 30 }, area: { type: String, maxlength: 30 } }],
     stackSynced: { type: Boolean, default: false }, // one-time catch-up from roles/projects done
+    // Contact links (LinkedIn, X, WhatsApp…): a handle/number or a full https:// link.
+    contacts: [
+      {
+        _id: false,
+        type: { type: String, required: true, enum: CONTACT_TYPES },
+        value: { type: String, required: true, trim: true, maxlength: 200 },
+      },
+    ],
     about: { type: String, trim: true, maxlength: 2000 },
     experience: [
       {

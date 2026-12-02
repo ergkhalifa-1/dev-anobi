@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { User, Post, Project, Message, Profile, GitHubRepo } from './models.js';
+import { User, Post, Project, Message, Profile, GitHubRepo, CONTACT_TYPES } from './models.js';
 import { getUsername } from './github/sync.js';
 import { signToken, optionalAuth, requireAdmin } from './auth.js';
 import { addToStack, newItems, skillsOf } from './stack.js';
@@ -251,7 +251,7 @@ router.delete(
 const UPLOAD_URL = /^\/uploads\/[\w-]+\.(jpg|png|gif|webp)$/;
 const PROFILE_FIELDS = [
   'name', 'handle', 'bio', 'location', 'website', 'websiteUrl', 'avatar', 'banner',
-  'email', 'githubUsername', 'joined', 'status', 'stats', 'stack', 'timezone', 'about', 'experience',
+  'email', 'githubUsername', 'joined', 'status', 'stats', 'stack', 'timezone', 'about', 'experience', 'contacts',
 ];
 
 function isValidTimezone(tz) {
@@ -323,6 +323,24 @@ router.patch(
       const badUrl = update.experience.find((e) => e?.companyUrl && !/^https?:\/\/[^\s]+$/i.test(e.companyUrl));
       if (badUrl) return res.status(400).json({ error: `“${badUrl.company}”: website must start with http:// or https://` });
       update.experience = update.experience.map((e) => ({ ...e, skills: (e.skills || []).slice(0, 15) }));
+    }
+    if ('contacts' in update) {
+      if (!Array.isArray(update.contacts) || update.contacts.length > 12) {
+        return res.status(400).json({ error: 'Up to 12 contact links' });
+      }
+      const contacts = [];
+      for (const c of update.contacts) {
+        const type = String(c?.type || '');
+        const value = String(c?.value || '').trim();
+        if (!CONTACT_TYPES.includes(type)) return res.status(400).json({ error: 'Unknown contact type' });
+        if (!value || value.length > 200) return res.status(400).json({ error: 'Each contact link needs a value (max 200 characters)' });
+        // Only plain handles/numbers or web links: no javascript:, data: etc.
+        if (value.includes(':') && !/^https?:\/\/[^\s]+$/i.test(value)) {
+          return res.status(400).json({ error: 'Links must start with http:// or https://' });
+        }
+        contacts.push({ type, value });
+      }
+      update.contacts = contacts;
     }
     if (Array.isArray(update.stack)) update.stack = update.stack.slice(0, 50);
     if (Array.isArray(update.stats)) {

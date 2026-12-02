@@ -1291,3 +1291,108 @@ a.small-link:hover {
   flex-basis: 100%;
   font-size: 12px;
 }
+
+/* ---------- Contact links ---------- */
+.x-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-weight: 700;
+  line-height: 1;
+}
+.facts .x-mark {
+  color: var(--text-2);
+}
+.contact-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.contact-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 16px 12px;
+}
+.contact-icons .icon-btn {
+  color: var(--text);
+}
+.contact-edit-head {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.contact-edit-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.contact-edit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 46px;
+  color: var(--text-2);
+}
+.contact-edit-fields {
+  flex: 1;
+  min-width: 0;
+}
+.contact-edit-inputs {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: border-color 0.2s;
+}
+.contact-edit-inputs:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.contact-type {
+  flex-shrink: 0;
+  width: 130px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.contact-value {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 10px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+}
+.contact-preview {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.contact-edit-row .icon-btn {
+  margin-top: 7px;
+}
+.contact-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+}
+.about-block .gh-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+@media (max-width: 500px) {
+  .contact-type {
+    width: 110px;
+  }
+}
