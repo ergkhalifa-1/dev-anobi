@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
-import { Check, Copy, RefreshCw, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Briefcase, Check, Copy, FolderGit2, Layers, Mail, MessageSquareText, Plus, RefreshCw, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../state.jsx';
-import { PageHeader, Spinner, formatInTz, relTime } from '../components/ui.jsx';
+import { PageHeader, Spinner, Tabs, formatInTz, relTime } from '../components/ui.jsx';
+import EditProfile from '../components/EditProfile.jsx';
+import ProjectList, { projectStatus } from '../components/Projects.jsx';
+import { WorkExperience } from '../components/ProfileSections.jsx';
 
 function StatusRow({ ok, label, detail }) {
   return (
@@ -202,20 +205,190 @@ function GitHubSettings() {
   );
 }
 
-export default function Admin() {
-  const { isAdmin, profile } = useApp();
-  if (!isAdmin) return <Navigate to="/login" replace />;
+// ---------- Tech stack management ----------
+const AREAS = ['Frontend', 'Backend', 'Database', 'Blockchain', 'Language', 'DevOps', 'Tools', 'Mobile', 'Other'];
+
+function StackManager() {
+  const { profile, saveProfile } = useApp();
+  const [name, setName] = useState('');
+  const [area, setArea] = useState('Frontend');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const stack = profile.stack || [];
+
+  const persist = async (next) => {
+    setBusy(true);
+    setError('');
+    try {
+      await saveProfile({ stack: next });
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = async (e) => {
+    e.preventDefault();
+    const n = name.trim();
+    if (!n) return;
+    if (stack.some((s) => s.name.toLowerCase() === n.toLowerCase())) return setError(`${n} is already in your stack.`);
+    if (await persist([...stack, { name: n.slice(0, 30), area }])) setName('');
+  };
+
+  const areaOf = (s) => (AREAS.includes(s.area) ? s.area : 'Other');
+  const groups = AREAS.map((a) => [a, stack.filter((s) => areaOf(s) === a)]);
+
+  return (
+    <section className="settings-section">
+      <h2 className="settings-title">Technology stack</h2>
+      <p className="muted settings-help">
+        Shown in the sidebar and on your About tab. Technologies you add to projects and roles are added here automatically.
+      </p>
+      <form className="inline-form stack-add" onSubmit={add}>
+        <label className="field grow">
+          <span>Technology</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="e.g. Docker" />
+        </label>
+        <label className="field">
+          <span>Area</span>
+          <select className="field-select" value={area} onChange={(e) => setArea(e.target.value)}>
+            {AREAS.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </select>
+        </label>
+        <button className="btn btn-primary" disabled={busy || !name.trim()}>
+          <Plus size={16} />
+          <span className="btn-gap">Add</span>
+        </button>
+      </form>
+      {error && <div className="form-error">{error}</div>}
+
+      {groups
+        .filter(([, items]) => items.length)
+        .map(([a, items]) => (
+          <div key={a} className="stack-group">
+            <div className="row-meta">{a}</div>
+            <div className="stack-list stack-edit">
+              {items.map((s) => (
+                <span key={s.name} className="stack-item stack-chip">
+                  {s.name}
+                  <select
+                    aria-label={`Area for ${s.name}`}
+                    value={areaOf(s)}
+                    disabled={busy}
+                    onChange={(e) => persist(stack.map((x) => (x.name === s.name ? { ...x, area: e.target.value } : x)))}
+                  >
+                    {AREAS.map((o) => (
+                      <option key={o}>{o}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${s.name}`}
+                    disabled={busy}
+                    onClick={() => persist(stack.filter((x) => x.name !== s.name))}
+                  >
+                    <X size={14} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      {!stack.length && <p className="muted">No technologies yet.</p>}
+    </section>
+  );
+}
+
+// ---------- Overview ----------
+function Overview({ goTo, onEditProfile }) {
+  const { profile } = useApp();
+  const [data, setData] = useState(null);
+
+  useEffect(() => {
+    Promise.allSettled([api.projects(), api.posts(), api.messages()]).then(([projects, posts, messages]) =>
+      setData({
+        projects: projects.value || [],
+        posts: posts.value || [],
+        messages: messages.value || [],
+      })
+    );
+  }, []);
+
+  if (!data) return <Spinner />;
+  const live = data.projects.filter((p) => projectStatus(p) === 'live').length;
+  const unread = data.messages.filter((m) => !m.read).length;
+  const cards = [
+    { label: 'Projects', value: data.projects.length, sub: `${live} live · ${data.projects.length - live} in progress`, icon: FolderGit2, onClick: () => goTo('Projects') },
+    { label: 'Work experience', value: profile.experience?.length || 0, sub: 'roles', icon: Briefcase, onClick: () => goTo('Experience') },
+    { label: 'Tech stack', value: profile.stack?.length || 0, sub: 'technologies', icon: Layers, onClick: () => goTo('Tech stack') },
+    { label: 'Posts', value: data.posts.length, sub: 'on your timeline', icon: MessageSquareText, to: '/' },
+    { label: 'Messages', value: unread, sub: unread === 1 ? 'unread message' : 'unread messages', icon: Mail, to: '/messages' },
+  ];
+
   return (
     <>
-      <PageHeader title="Admin settings" subtitle={`@${profile.handle}`} back />
+      <div className="dash-cards">
+        {cards.map(({ label, value, sub, icon: Icon, onClick, to }) => {
+          const inner = (
+            <>
+              <span className="dash-card-icon">
+                <Icon size={18} />
+              </span>
+              <span className="dash-card-value">{value}</span>
+              <span className="dash-card-label">{label}</span>
+              <span className="dash-card-sub">{sub}</span>
+            </>
+          );
+          return to ? (
+            <Link key={label} to={to} className="dash-card">
+              {inner}
+            </Link>
+          ) : (
+            <button key={label} className="dash-card" onClick={onClick}>
+              {inner}
+            </button>
+          );
+        })}
+      </div>
       <section className="settings-section">
         <h2 className="settings-title">Profile</h2>
-        <p className="muted settings-help">Name, photo, bio, links, stack and timezone.</p>
-        <Link className="btn btn-outline" to={`/${profile.handle}`}>
+        <p className="muted settings-help">Name, photo, banner, bio, links, status and timezone.</p>
+        <button className="btn btn-outline" onClick={onEditProfile}>
           Edit profile
-        </Link>
+        </button>
       </section>
-      <GitHubSettings />
+    </>
+  );
+}
+
+const TABS = ['Overview', 'Projects', 'Experience', 'Tech stack', 'GitHub'];
+const slug = (t) => t.toLowerCase().replace(/\s+/g, '-');
+
+/** Admin dashboard (route is wrapped in RequireAdmin; the API checks every action too). */
+export default function Admin() {
+  const { profile } = useApp();
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((t) => slug(t) === params.get('tab')) || TABS[0];
+  const goTo = (t) => setParams(t === TABS[0] ? {} : { tab: slug(t) }, { replace: true });
+  const [editing, setEditing] = useState(false);
+
+  return (
+    <>
+      <PageHeader title="Dashboard" subtitle={`Signed in as admin · @${profile.handle}`}>
+        <Tabs tabs={TABS} active={tab} onChange={goTo} />
+      </PageHeader>
+      <EditProfile open={editing} onClose={() => setEditing(false)} />
+
+      {tab === 'Overview' && <Overview goTo={goTo} onEditProfile={() => setEditing(true)} />}
+      {tab === 'Projects' && <ProjectList emptyTitle="No projects yet" emptyBody="Add your first project with the button above." />}
+      {tab === 'Experience' && <WorkExperience />}
+      {tab === 'Tech stack' && <StackManager />}
+      {tab === 'GitHub' && <GitHubSettings />}
     </>
   );
 }

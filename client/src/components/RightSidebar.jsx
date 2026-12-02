@@ -4,6 +4,7 @@ import { Search, GitCommitHorizontal, Mail, Github } from 'lucide-react';
 import { useApp, useProfile } from '../state.jsx';
 import { api, isOffline } from '../api.js';
 import { Avatar, Verified, relTime } from './ui.jsx';
+import { StatusBadge } from './Projects.jsx';
 
 export function SearchBox({ autoFocus = false }) {
   const navigate = useNavigate();
@@ -121,8 +122,10 @@ export default function RightSidebar() {
           .slice(0, 3)
           .map((p) => (
             <Link to="/explore" key={p._id} className="widget-row trend">
-              <span className="row-meta">{p.stack?.slice(0, 2).join(' · ')} · {p.status}</span>
-              <span className="row-title">{p.name}</span>
+              <span className="row-meta">{p.stack?.slice(0, 2).join(' · ')}</span>
+              <span className="row-title widget-project-title">
+                {p.name} <StatusBadge project={p} />
+              </span>
               <span className="row-sub">{p.summary}</span>
             </Link>
           ))}

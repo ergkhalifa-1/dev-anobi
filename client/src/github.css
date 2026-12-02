@@ -960,3 +960,254 @@ a.small-link:hover {
     opacity: 0.3;
   }
 }
+
+/* ---------- Project status: Live / In Progress ---------- */
+.status-badge {
+  --status: #f4b400;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--status) 45%, transparent);
+  background: color-mix(in srgb, var(--status) 14%, transparent);
+  color: var(--status);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.status-badge.status-live,
+.status-option.status-live {
+  --status: #00ba7c;
+}
+.status-badge.status-in-progress,
+.status-option.status-in-progress {
+  --status: #f4b400;
+}
+.status-badge-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--status);
+}
+.status-badge.status-live .status-badge-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status) 25%, transparent);
+}
+/* Drawn on top of a project picture */
+.status-badge.overlay {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: rgba(0, 0, 0, 0.75);
+  border-color: transparent;
+  backdrop-filter: blur(4px);
+}
+.project-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.widget-project-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.demo-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+/* Status picker in the project form */
+.status-picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.status-picker legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.status-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.status-option {
+  --status: var(--accent);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.status-option:hover {
+  background: var(--bg-hover);
+}
+.status-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.status-option .status-badge-dot {
+  margin-top: 6px;
+}
+.status-option.selected {
+  border-color: var(--status);
+  background: color-mix(in srgb, var(--status) 10%, transparent);
+  box-shadow: 0 0 0 1px var(--status);
+}
+.status-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.status-option-label {
+  display: block;
+  font-weight: 700;
+}
+.status-option-hint {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 17px;
+}
+
+/* ---------- Dashboard ---------- */
+.dash-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  text-align: left;
+  color: var(--text);
+  transition: background-color 0.15s;
+}
+.dash-card:hover {
+  background: var(--bg-hover);
+}
+.dash-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.dash-card-value {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 30px;
+}
+.dash-card-label {
+  font-weight: 700;
+}
+.dash-card-sub {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.stack-add {
+  align-items: stretch;
+}
+.stack-group {
+  margin-top: 16px;
+}
+.stack-group .row-meta {
+  margin-bottom: 8px;
+}
+.stack-edit {
+  padding: 0;
+}
+.stack-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+}
+.stack-chip select {
+  max-width: 22px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.stack-chip button {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--text-2);
+}
+.stack-chip button:hover {
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
+}
+
+/* ---------- Admin inbox ---------- */
+.inbox-item {
+  cursor: default;
+}
+.inbox-item.unread {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.inbox-item.unread .post-name::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+.inbox-body {
+  white-space: pre-wrap;
+}
+.inbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.inbox-actions .btn {
+  display: inline-flex;
+  align-items: center;
+}
+.inbox-error {
+  margin: 16px;
+}
+@media (max-width: 500px) {
+  .status-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Profile page: About sections sit directly under the profile header. */
+.profile-about {
+  border-top: 1px solid var(--border);
+}

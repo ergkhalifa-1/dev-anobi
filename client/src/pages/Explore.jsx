@@ -3,9 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import { PageHeader, Tabs } from '../components/ui.jsx';
 import { SearchBox } from '../components/RightSidebar.jsx';
 import Feed from '../components/Feed.jsx';
-import ProjectList from '../components/Projects.jsx';
+import ProjectList, { projectStatus } from '../components/Projects.jsx';
 
-const TABS = ['Projects', 'Building', 'Shipped', 'Posts'];
+const TABS = ['Projects', 'Live', 'In Progress', 'Posts'];
+const TAB_STATUS = { Live: 'live', 'In Progress': 'in-progress' };
 
 export default function Explore() {
   const [params] = useSearchParams();
@@ -37,7 +38,7 @@ export default function Explore() {
       ) : (
         <ProjectList
           key={tab}
-          filter={(p) => matches(p) && (tab === 'Projects' || p.status === tab.toLowerCase())}
+          filter={(p) => matches(p) && (tab === 'Projects' || projectStatus(p) === TAB_STATUS[tab])}
           emptyTitle="No projects found"
           emptyBody="Try another search or tab."
         />

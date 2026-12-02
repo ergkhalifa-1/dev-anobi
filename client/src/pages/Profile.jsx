@@ -1,24 +1,16 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, Link as LinkIcon, MapPin, Mail } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import EditProfile from '../components/EditProfile.jsx';
 import { api } from '../api.js';
 import { useApp, useProfile } from '../state.jsx';
-import { Avatar, PageHeader, Tabs, Verified, compact } from '../components/ui.jsx';
-import Feed from '../components/Feed.jsx';
-import { About, WorkExperience } from '../components/ProfileSections.jsx';
-import ProjectList from '../components/Projects.jsx';
+import { Avatar, PageHeader, Verified, compact } from '../components/ui.jsx';
+import { About } from '../components/ProfileSections.jsx';
 
-const TABS = ['Posts', 'Projects', 'Work Experience', 'About'];
-
+/** Profile page: header (banner, avatar, bio, stats) and the About sections. */
 export default function Profile() {
   const profile = useProfile();
   const { isAdmin } = useApp();
-  // Tab lives in the URL (?tab=about) so it can be linked to directly.
-  const [params, setParams] = useSearchParams();
-  const slug = (t) => t.toLowerCase().replace(/\s+/g, '-');
-  const tab = TABS.find((t) => slug(t) === params.get('tab')) || TABS[0];
-  const setTab = (t) => setParams(t === TABS[0] ? {} : { tab: slug(t) }, { replace: true });
   const [postCount, setPostCount] = useState(null);
   const [editing, setEditing] = useState(false);
   const navigate = useNavigate();
@@ -109,12 +101,10 @@ export default function Profile() {
         </div>
       </div>
 
-      <Tabs tabs={TABS} active={tab} onChange={setTab} />
-
-      {tab === 'Posts' && <Feed includeCommits />}
-      {tab === 'Projects' && <ProjectList />}
-      {tab === 'Work Experience' && <WorkExperience />}
-      {tab === 'About' && <About onEdit={() => setEditing(true)} />}
+      {/* Profile = who I am. Posts, projects and experience live in the Home tabs. */}
+      <div className="profile-about">
+        <About onEdit={() => setEditing(true)} />
+      </div>
     </>
   );
 }

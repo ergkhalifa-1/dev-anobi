@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Heart, Rocket, Star } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Heart, Reply, Rocket, Star, Trash2 } from 'lucide-react';
 import { api, isOffline } from '../api.js';
 import { useApp, useProfile } from '../state.jsx';
 import { Avatar, Empty, PageHeader, Spinner, Tabs, relTime } from '../components/ui.jsx';
@@ -57,7 +57,88 @@ export function Notifications() {
   );
 }
 
+/** Visitors: contact form. Admin: the inbox of messages visitors sent. */
 export function Messages() {
+  const { isAdmin, authReady } = useApp();
+  if (!authReady) return <Spinner />;
+  return isAdmin ? <Inbox /> : <ContactForm />;
+}
+
+function Inbox() {
+  const [messages, setMessages] = useState(null);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState('All');
+
+  useEffect(() => {
+    api
+      .messages()
+      .then(setMessages)
+      .catch((err) => setError(err.message));
+  }, []);
+
+  const update = (id, patch) => setMessages((list) => list.map((m) => (m._id === id ? { ...m, ...patch } : m)));
+  const toggleRead = async (m) => {
+    update(m._id, { read: !m.read });
+    await api.markMessage(m._id, !m.read).catch(() => update(m._id, { read: m.read }));
+  };
+  const remove = async (m) => {
+    if (!confirm(`Delete the message from ${m.name}?`)) return;
+    await api.deleteMessage(m._id);
+    setMessages((list) => list.filter((x) => x._id !== m._id));
+  };
+
+  const unread = (messages || []).filter((m) => !m.read).length;
+  const shown = (messages || []).filter((m) => tab === 'All' || !m.read);
+  const replyHref = (m) => `mailto:${m.email}?subject=${encodeURIComponent('Re: your message')}`;
+
+  return (
+    <>
+      <PageHeader title="Messages" subtitle={messages ? `${unread} unread` : ''}>
+        <Tabs tabs={['All', 'Unread']} active={tab} onChange={setTab} />
+      </PageHeader>
+      {error ? (
+        <div className="notice notice-error inbox-error">{error}</div>
+      ) : !messages ? (
+        <Spinner />
+      ) : !shown.length ? (
+        <Empty title={tab === 'Unread' ? 'All caught up' : 'No messages yet'} body="Messages from your contact form arrive here." />
+      ) : (
+        shown.map((m) => (
+          <article key={m._id} className={`post inbox-item ${m.read ? '' : 'unread'}`}>
+            <div className="post-row">
+              <div className="post-gutter">
+                <Avatar name={m.name} src={null} />
+              </div>
+              <div className="post-main">
+                <div className="post-head-line">
+                  <span className="post-name">{m.name}</span>
+                  <a className="post-handle link" href={replyHref(m)}>
+                    {m.email}
+                  </a>
+                  <span className="post-time"> · {relTime(m.createdAt)}</span>
+                </div>
+                <p className="post-text inbox-body">{m.body}</p>
+                <div className="inbox-actions">
+                  <a className="btn btn-primary btn-sm" href={replyHref(m)}>
+                    <Reply size={15} /> <span className="btn-gap">Reply</span>
+                  </a>
+                  <button className="btn btn-outline btn-sm" onClick={() => toggleRead(m)}>
+                    {m.read ? 'Mark unread' : 'Mark read'}
+                  </button>
+                  <button className="icon-btn small" aria-label="Delete message" onClick={() => remove(m)}>
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        ))
+      )}
+    </>
+  );
+}
+
+function ContactForm() {
   const profile = useProfile();
   const [form, setForm] = useState({ name: '', email: '', body: '' });
   const [state, setState] = useState({ status: 'idle', error: '' });
@@ -135,14 +216,27 @@ export function Bookmarks() {
 export function Login() {
   const { login, isAdmin } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Keep this page out of search results (it isn't linked from the site either).
   useEffect(() => {
-    if (isAdmin) navigate('/');
-  }, [isAdmin, navigate]);
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
+
+  // Back to the admin page that sent us here, or the dashboard.
+  useEffect(() => {
+    const from = location.state?.from;
+    const safe = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//'); // same-site paths only
+    if (isAdmin) navigate(safe ? from : '/admin', { replace: true });
+  }, [isAdmin, navigate, location.state]);
 
   const submit = async (e) => {
     e.preventDefault();

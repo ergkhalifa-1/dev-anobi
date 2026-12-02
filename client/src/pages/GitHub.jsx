@@ -269,7 +269,7 @@ export default function GitHubPage() {
         <Empty title="GitHub isn’t connected yet" body="Once a GitHub username is set, repositories and commits sync here automatically." />
         {isAdmin && (
           <div className="center-row">
-            <Link className="btn btn-primary" to="/admin">
+            <Link className="btn btn-primary" to="/admin?tab=github">
               Connect GitHub
             </Link>
           </div>

@@ -27,14 +27,30 @@ function cleanImages(images) {
 }
 
 // ---------- Auth ----------
+// Slow down password guessing: 10 failed sign-ins per IP per 15 minutes.
+const LOGIN_WINDOW_MS = 15 * 60e3;
+const LOGIN_MAX_FAILS = 10;
+const loginFails = new Map(); // ip -> { count, until }
+
 router.post(
   '/auth/login',
   wrap(async (req, res) => {
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    const entry = loginFails.get(ip);
+    if (entry && entry.until > now && entry.count >= LOGIN_MAX_FAILS) {
+      const minutes = Math.ceil((entry.until - now) / 60e3);
+      return res.status(429).json({ error: `Too many sign-in attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
+    }
     const { email, password } = req.body || {};
-    const user = await User.findOne({ email: String(email || '').toLowerCase() });
-    if (!user || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
+    const user = await User.findOne({ email: String(email || '').toLowerCase().trim() });
+    if (!user || user.role !== 'admin' || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
+      const fresh = !entry || entry.until <= now;
+      loginFails.set(ip, { count: fresh ? 1 : entry.count + 1, until: fresh ? now + LOGIN_WINDOW_MS : entry.until });
+      if (loginFails.size > 5000) loginFails.clear();
       return res.status(401).json({ error: 'Invalid email or password' });
     }
+    loginFails.delete(ip);
     res.json({ token: signToken(user), user: { email: user.email, role: user.role } });
   })
 );
@@ -144,6 +160,9 @@ router.get(
 );
 
 const HTTP_URL = /^https?:\/\/[^\s]+$/i;
+export const PROJECT_STATUSES = ['live', 'in-progress'];
+// Older status names, accepted from older clients and converted on startup.
+export const LEGACY_STATUS = { shipped: 'live', building: 'in-progress', paused: 'in-progress' };
 // Same patterns the client uses to build the embed player.
 const VIDEO_URL =
   /^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/|(?:www\.)?vimeo\.com\/|(?:www\.)?loom\.com\/(?:share|embed)\/)[\w-]+/i;
@@ -161,8 +180,9 @@ function cleanProject(body = {}, partial = false) {
   str('liveUrl', 300);
   str('demoVideo', 300);
   if (body.status !== undefined) {
-    if (!['building', 'shipped', 'paused'].includes(body.status)) return { error: 'Status must be building, shipped or paused' };
-    data.status = body.status;
+    const status = LEGACY_STATUS[body.status] || body.status;
+    if (!PROJECT_STATUSES.includes(status)) return { error: 'Status must be Live or In Progress' };
+    data.status = status;
   }
   if (body.stack !== undefined) {
     if (!Array.isArray(body.stack)) return { error: 'Stack must be a list' };
@@ -317,7 +337,26 @@ router.post(
 router.get(
   '/contact',
   requireAdmin,
-  wrap(async (_req, res) => res.json(await Message.find().sort({ createdAt: -1 })))
+  wrap(async (_req, res) => res.json(await Message.find().sort({ createdAt: -1 }).limit(500)))
+);
+
+router.patch(
+  '/contact/:id',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const msg = await Message.findByIdAndUpdate(req.params.id, { read: Boolean(req.body?.read) }, { new: true });
+    if (!msg) return res.status(404).json({ error: 'Message not found' });
+    res.json(msg);
+  })
+);
+
+router.delete(
+  '/contact/:id',
+  requireAdmin,
+  wrap(async (req, res) => {
+    await Message.findByIdAndDelete(req.params.id);
+    res.status(204).end();
+  })
 );
 
 export default router;

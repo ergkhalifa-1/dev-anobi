@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useProfile } from '../state.jsx';
+import { useApp, useProfile } from '../state.jsx';
 import { Avatar, MenuButton, PageHeader, Tabs } from '../components/ui.jsx';
 import Composer from '../components/Composer.jsx';
 import EditProfile from '../components/EditProfile.jsx';
@@ -12,6 +12,7 @@ const TABS = ['Posts', 'Projects', 'Work Experience', 'About'];
 
 export default function Home() {
   const profile = useProfile();
+  const { isAdmin } = useApp();
   const [tab, setTab] = useState(TABS[0]);
   const [editing, setEditing] = useState(false);
 
@@ -30,9 +31,11 @@ export default function Home() {
 
       {tab === 'Posts' && (
         <>
-          <div className="desktop-composer">
-            <Composer placeholder={`What are you building, ${profile.name.split(' ')[0]}?`} />
-          </div>
+          {isAdmin && (
+            <div className="desktop-composer">
+              <Composer placeholder={`What are you building, ${profile.name.split(' ')[0]}?`} />
+            </div>
+          )}
           <Feed includeCommits />
         </>
       )}

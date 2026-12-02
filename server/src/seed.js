@@ -6,6 +6,17 @@ import { connectDb, disconnectDb } from './db.js';
 
 const hoursAgo = (h) => new Date(Date.now() - h * 3600_000);
 
+/** Convert projects saved with the old statuses to Live / In Progress (safe to run every start). */
+export async function migrateProjectStatuses() {
+  const live = await Project.updateMany({ status: 'shipped' }, { $set: { status: 'live' } });
+  const wip = await Project.updateMany(
+    { $or: [{ status: { $in: ['building', 'paused'] } }, { status: { $exists: false } }] },
+    { $set: { status: 'in-progress' } }
+  );
+  const changed = live.modifiedCount + wip.modifiedCount;
+  if (changed) console.log(`[projects] converted ${changed} project status(es) to Live / In Progress`);
+}
+
 /** Creates the admin account (from env) and sample content if the DB is empty. */
 export async function seedDatabase() {
   const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
@@ -25,7 +36,7 @@ export async function seedDatabase() {
       slug: 'devx-api',
       summary: 'Express + MongoDB backend powering this portfolio: JWT auth, posts, projects and analytics.',
       stack: ['Node.js', 'Express', 'MongoDB'],
-      status: 'building',
+      status: 'in-progress',
       featured: true,
     },
     {
@@ -33,7 +44,7 @@ export async function seedDatabase() {
       slug: 'chainledger',
       summary: 'Solidity escrow contracts with a React dApp front end and Hardhat test suite.',
       stack: ['Solidity', 'Hardhat', 'React'],
-      status: 'shipped',
+      status: 'live',
       featured: true,
     },
   ]);

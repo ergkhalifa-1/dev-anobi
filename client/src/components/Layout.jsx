@@ -5,7 +5,6 @@ import {
   Bookmark,
   Feather,
   Home,
-  LogIn,
   LogOut,
   Mail,
   Moon,
@@ -16,23 +15,36 @@ import {
   FolderGit2,
   CircleEllipsis,
   Github,
-  Settings,
+  LayoutDashboard,
 } from 'lucide-react';
 import { useApp, useProfile } from '../state.jsx';
 import { Avatar, Modal, Verified } from './ui.jsx';
 import Composer from './Composer.jsx';
 import RightSidebar from './RightSidebar.jsx';
 
-/** Navigation items; the Profile link follows the current handle. */
-export const navItems = (handle) => [
-  { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/explore', label: 'Explore Projects', icon: FolderGit2 },
-  { to: '/github', label: 'GitHub', icon: Github },
-  { to: '/notifications', label: 'Notifications', icon: Bell },
-  { to: '/messages', label: 'Messages', icon: Mail },
-  { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
-  { to: `/${handle}`, label: 'Profile', icon: User },
-];
+/**
+ * Navigation by role. Visitors get the public pages only; the signed-in admin
+ * also gets the management pages. (Hiding links is only the UI side: every
+ * admin action is also refused by the API without an admin token.)
+ */
+export const navItems = (handle, isAdmin) =>
+  isAdmin
+    ? [
+        { to: '/', label: 'Home', icon: Home, end: true },
+        { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+        { to: '/explore', label: 'Explore Projects', icon: FolderGit2 },
+        { to: '/github', label: 'GitHub', icon: Github },
+        { to: '/notifications', label: 'Notifications', icon: Bell },
+        { to: '/messages', label: 'Messages', icon: Mail },
+        { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
+        { to: `/${handle}`, label: 'Profile', icon: User },
+      ]
+    : [
+        { to: '/', label: 'Home', icon: Home, end: true },
+        { to: '/explore', label: 'Explore Projects', icon: FolderGit2 },
+        { to: '/github', label: 'GitHub', icon: Github },
+        { to: `/${handle}`, label: 'Profile', icon: User },
+      ];
 
 function MoreMenu({ onClose }) {
   const { theme, toggleTheme, isAdmin, logout } = useApp();
@@ -48,19 +60,16 @@ function MoreMenu({ onClose }) {
         {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
         {theme === 'dark' ? 'Light mode' : 'Dark mode'}
       </button>
-      {isAdmin ? (
-        <>
-          <Link to="/admin" onClick={onClose}>
-            <Settings size={20} /> Admin settings
-          </Link>
-          <button onClick={logout}>
-            <LogOut size={20} /> Log out admin
-          </button>
-        </>
-      ) : (
-        <Link to="/login" onClick={onClose}>
-          <LogIn size={20} /> Admin sign in
-        </Link>
+      {/* No sign-in link for visitors: the admin signs in at /login directly. */}
+      {isAdmin && (
+        <button
+          onClick={() => {
+            logout();
+            onClose();
+          }}
+        >
+          <LogOut size={20} /> Log out admin
+        </button>
       )}
     </div>
   );
@@ -68,8 +77,8 @@ function MoreMenu({ onClose }) {
 
 function LeftNav() {
   const profile = useProfile();
-  const NAV = navItems(profile.handle);
   const { setComposeOpen, isAdmin } = useApp();
+  const NAV = navItems(profile.handle, isAdmin);
   const [moreOpen, setMoreOpen] = useState(false);
   return (
     <header className="left-col">
@@ -95,10 +104,12 @@ function LeftNav() {
             {moreOpen && <MoreMenu onClose={() => setMoreOpen(false)} />}
           </div>
         </nav>
-        <button className="btn btn-primary btn-post" onClick={() => setComposeOpen(true)}>
-          <span className="btn-post-label">Post</span>
-          <Feather className="btn-post-icon" size={24} />
-        </button>
+        {isAdmin && (
+          <button className="btn btn-primary btn-post" onClick={() => setComposeOpen(true)}>
+            <span className="btn-post-label">Post</span>
+            <Feather className="btn-post-icon" size={24} />
+          </button>
+        )}
 
         <Link to={`/${profile.handle}`} className="account-switcher">
           <Avatar size={40} />
@@ -118,8 +129,8 @@ function LeftNav() {
 
 function MobileDrawer() {
   const profile = useProfile();
-  const NAV = navItems(profile.handle);
   const { drawerOpen, setDrawerOpen, theme, toggleTheme, isAdmin, logout } = useApp();
+  const NAV = navItems(profile.handle, isAdmin);
   const location = useLocation();
   useEffect(() => {
     setDrawerOpen(false);
@@ -153,19 +164,15 @@ function MobileDrawer() {
             {theme === 'dark' ? <Sun size={24} /> : <Moon size={24} />}
             {theme === 'dark' ? 'Light mode' : 'Dark mode'}
           </button>
-          {isAdmin ? (
-            <>
-              <Link to="/admin">
-                <Settings size={24} /> Admin settings
-              </Link>
-              <button onClick={logout}>
-                <LogOut size={24} /> Log out admin
-              </button>
-            </>
-          ) : (
-            <Link to="/login">
-              <LogIn size={24} /> Admin sign in
-            </Link>
+          {isAdmin && (
+            <button
+              onClick={() => {
+                logout();
+                setDrawerOpen(false);
+              }}
+            >
+              <LogOut size={24} /> Log out admin
+            </button>
           )}
         </nav>
       </aside>
@@ -174,9 +181,14 @@ function MobileDrawer() {
 }
 
 function BottomNav() {
-  const NAV = navItems(useProfile().handle);
+  const { isAdmin } = useApp();
+  const handle = useProfile().handle;
+  const NAV = navItems(handle, isAdmin);
   const byPath = (to) => NAV.find((n) => n.to === to);
-  const items = [byPath('/'), { to: '/explore', label: 'Explore', icon: Search }, byPath('/github'), byPath('/notifications'), byPath('/messages')];
+  const explore = { to: '/explore', label: 'Explore', icon: Search };
+  const items = isAdmin
+    ? [byPath('/'), explore, byPath('/github'), byPath('/messages'), byPath('/admin')]
+    : [byPath('/'), explore, byPath('/github'), byPath(`/${handle}`)];
   return (
     <nav className="bottom-nav">
       {items.map(({ to, label, icon: Icon, end }) => (
@@ -189,7 +201,7 @@ function BottomNav() {
 }
 
 export default function Layout({ children }) {
-  const { composeOpen, setComposeOpen, offline } = useApp();
+  const { composeOpen, setComposeOpen, offline, isAdmin } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   // Braces matter: newer browsers return a Promise from scrollTo, and React
@@ -214,11 +226,13 @@ export default function Layout({ children }) {
         <RightSidebar />
       </div>
       <BottomNav />
-      <button className="fab" aria-label="Post" onClick={() => setComposeOpen(true)}>
-        <Feather size={24} />
-      </button>
+      {isAdmin && (
+        <button className="fab" aria-label="Post" onClick={() => setComposeOpen(true)}>
+          <Feather size={24} />
+        </button>
+      )}
       <MobileDrawer />
-      <Modal open={composeOpen} onClose={() => setComposeOpen(false)} label="Compose post">
+      <Modal open={composeOpen && isAdmin} onClose={() => setComposeOpen(false)} label="Compose post">
         <Composer
           inModal
           onPosted={() => {

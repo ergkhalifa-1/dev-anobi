@@ -157,6 +157,11 @@ export const api = {
     return data;
   },
   updatePost: (id, body) => request(`/posts/${id}`, { method: 'PATCH', body }),
+  // Admin: contact inbox
+  messages: () => request('/contact'),
+  markMessage: (id, read) => request(`/contact/${id}`, { method: 'PATCH', body: { read } }),
+  deleteMessage: (id) => request(`/contact/${id}`, { method: 'DELETE' }),
+
   createProject: (body) => request('/projects', { method: 'POST', body }),
   updateProject: (id, body) => request(`/projects/${id}`, { method: 'PATCH', body }),
   deleteProject: (id) => request(`/projects/${id}`, { method: 'DELETE' }),

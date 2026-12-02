@@ -91,12 +91,19 @@ export function AppProvider({ children }) {
     }
   }, [bookmarks]);
 
+  // authReady: we know whether this browser is the signed-in admin. Admin-only
+  // pages wait for it, so a page refresh doesn't bounce the admin to /login.
+  const [authReady, setAuthReady] = useState(() => !getToken());
   useEffect(() => {
     if (!getToken()) return;
     api
       .me()
       .then(() => setIsAdmin(true))
-      .catch(() => setToken(null));
+      .catch((err) => {
+        // Only forget the token when the server rejects it, not when it's briefly down.
+        if (err.status === 401) setToken(null);
+      })
+      .finally(() => setAuthReady(true));
   }, []);
 
   const login = useCallback(async (email, password) => {
@@ -120,6 +127,7 @@ export function AppProvider({ children }) {
       theme,
       toggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
       isAdmin,
+      authReady,
       login,
       logout,
       bookmarks,
@@ -136,7 +144,7 @@ export function AppProvider({ children }) {
       reloadProfile,
       offline,
     }),
-    [theme, isAdmin, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile, reloadProfile, offline]
+    [theme, isAdmin, authReady, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile, reloadProfile, offline]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

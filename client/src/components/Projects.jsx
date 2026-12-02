@@ -4,8 +4,28 @@ import { api } from '../api.js';
 import { useApp } from '../state.jsx';
 import { Empty, Modal, Spinner } from './ui.jsx';
 
-const STATUSES = ['building', 'shipped', 'paused'];
 const MAX_IMAGES = 4;
+
+/** Project statuses (stored values) with their labels; shared by cards, filters and the form. */
+export const PROJECT_STATUSES = [
+  { value: 'live', label: 'Live', hint: 'Finished and available to use' },
+  { value: 'in-progress', label: 'In Progress', hint: 'Still being built' },
+];
+const LEGACY = { shipped: 'live', building: 'in-progress', paused: 'in-progress' };
+/** Status value, converting the old building/shipped/paused names. */
+export const projectStatus = (p) => LEGACY[p?.status] || (p?.status === 'live' ? 'live' : 'in-progress');
+
+/** "Live" / "In Progress" pill. `overlay` is the variant drawn on top of a picture. */
+export function StatusBadge({ project, overlay = false }) {
+  const value = projectStatus(project);
+  const { label } = PROJECT_STATUSES.find((s) => s.value === value);
+  return (
+    <span className={`status-badge status-${value} ${overlay ? 'overlay' : ''}`}>
+      <span className="status-badge-dot" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
 
 /** YouTube / Vimeo / Loom page link -> embeddable player URL ('' if unsupported). */
 export function videoEmbed(url = '') {
@@ -42,7 +62,7 @@ export function ProjectCard({ project }) {
             <span className="embed-placeholder-stack">{project.stack?.join(' · ')}</span>
           </div>
         )}
-        <span className={`status-chip status-${project.status}`}>{project.status}</span>
+        <StatusBadge project={project} overlay />
         {project.demoVideo && <PlayCircle size={44} className="embed-play" aria-hidden="true" />}
       </div>
       <div className="embed-body">
@@ -63,10 +83,12 @@ export function ProjectRow({ project, onEdit, onDemo }) {
   return (
     <article className="project-row">
       <div className="project-row-head">
-        <div className="row-meta">
-          {project.stack?.length > 0 && <>{project.stack.join(' · ')} · </>}
-          <span className={`status-text status-${project.status}`}>{project.status}</span>
-          {project.featured && <> · Featured</>}
+        <div className="project-row-meta">
+          <StatusBadge project={project} />
+          <span className="row-meta">
+            {project.stack?.join(' · ')}
+            {project.featured && <>{project.stack?.length ? ' · ' : ''}Featured</>}
+          </span>
         </div>
         {onEdit && (
           <button className="icon-btn small project-edit" aria-label={`Edit ${project.name}`} onClick={() => onEdit(project)}>
@@ -126,6 +148,10 @@ function DemoModal({ project, onClose }) {
             ))}
           </div>
         )}
+        <div className="demo-status">
+          <StatusBadge project={project} />
+          <span className="muted">{PROJECT_STATUSES.find((s) => s.value === projectStatus(project)).hint}</span>
+        </div>
         <p className="demo-summary">{project.summary}</p>
         <div className="demo-actions">
           {project.liveUrl && (
@@ -163,7 +189,7 @@ function ProjectForm({ initial, onClose, onSaved, onDeleted }) {
     name: initial?.name || '',
     summary: initial?.summary || '',
     stack: (initial?.stack || []).join(', '),
-    status: initial?.status || 'building',
+    status: initial ? projectStatus(initial) : 'in-progress',
     liveUrl: initial?.liveUrl || '',
     repoUrl: initial?.repoUrl || '',
     demoVideo: initial?.demoVideo || '',
@@ -268,24 +294,35 @@ function ProjectForm({ initial, onClose, onSaved, onDeleted }) {
             <span>Summary</span>
             <textarea rows={3} value={f.summary} onChange={set('summary')} maxLength={280} placeholder="What it does and what you built" />
           </label>
-          <div className="field-pair">
-            <label className="field">
-              <span>Tech stack</span>
-              <input value={f.stack} onChange={set('stack')} placeholder="React, Node.js, MongoDB" />
-            </label>
-            <label className="field">
-              <span>Status</span>
-              <select className="field-select" value={f.status} onChange={set('status')}>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s[0].toUpperCase() + s.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
           <label className="field">
-            <span>Live demo link</span>
+            <span>Tech stack</span>
+            <input value={f.stack} onChange={set('stack')} placeholder="React, Node.js, MongoDB" />
+          </label>
+
+          <fieldset className="status-picker">
+            <legend>Project status</legend>
+            <div className="status-options" role="radiogroup">
+              {PROJECT_STATUSES.map((s) => (
+                <label key={s.value} className={`status-option status-${s.value} ${f.status === s.value ? 'selected' : ''}`}>
+                  <input
+                    type="radio"
+                    name="project-status"
+                    value={s.value}
+                    checked={f.status === s.value}
+                    onChange={() => setF((x) => ({ ...x, status: s.value }))}
+                  />
+                  <span className="status-badge-dot" aria-hidden="true" />
+                  <span>
+                    <span className="status-option-label">{s.label}</span>
+                    <span className="status-option-hint">{s.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <label className="field">
+            <span>{f.status === 'live' ? 'Live project link (optional)' : 'Preview link (optional)'}</span>
             <input value={f.liveUrl} onChange={set('liveUrl')} maxLength={300} inputMode="url" placeholder="myapp.vercel.app" />
           </label>
           <label className="field">

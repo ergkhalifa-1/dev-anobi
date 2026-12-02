@@ -45,7 +45,8 @@ const projectSchema = new Schema(
     slug: { type: String, required: true, unique: true },
     summary: { type: String, required: true },
     stack: [String],
-    status: { type: String, enum: ['building', 'shipped', 'paused'], default: 'building' },
+    // live = finished and available to use; in-progress = still being built.
+    status: { type: String, enum: ['live', 'in-progress'], default: 'in-progress' },
     repoUrl: String,
     liveUrl: String, // live demo
     image: String,
