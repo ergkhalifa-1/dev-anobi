@@ -4,21 +4,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import EditProfile from '../components/EditProfile.jsx';
 import { api } from '../api.js';
 import { useApp, useProfile } from '../state.jsx';
-import { Avatar, Empty, PageHeader, Spinner, Tabs, Verified, compact } from '../components/ui.jsx';
+import { Avatar, PageHeader, Tabs, Verified, compact } from '../components/ui.jsx';
 import Feed from '../components/Feed.jsx';
 import { About, WorkExperience } from '../components/ProfileSections.jsx';
-import { ProjectRow } from './Explore.jsx';
+import ProjectList from '../components/Projects.jsx';
 
 const TABS = ['Posts', 'Projects', 'Work Experience', 'About'];
-
-function Projects() {
-  const [projects, setProjects] = useState(null);
-  useEffect(() => {
-    api.projects().then(setProjects);
-  }, []);
-  if (!projects) return <Spinner />;
-  return projects.map((p) => <ProjectRow key={p._id} project={p} />);
-}
 
 export default function Profile() {
   const profile = useProfile();
@@ -121,7 +112,7 @@ export default function Profile() {
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
 
       {tab === 'Posts' && <Feed includeCommits />}
-      {tab === 'Projects' && <Projects />}
+      {tab === 'Projects' && <ProjectList />}
       {tab === 'Work Experience' && <WorkExperience />}
       {tab === 'About' && <About onEdit={() => setEditing(true)} />}
     </>

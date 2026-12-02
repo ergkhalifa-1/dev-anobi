@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import routes from './routes.js';
-import uploads, { UPLOAD_DIR } from './uploads.js';
+import uploads, { importLegacyUploads, serveImage } from './uploads.js';
 import github from './github/routes.js';
 import companies from './companies.js';
 import { startScheduler } from './github/sync.js';
@@ -19,14 +19,8 @@ if (!process.env.JWT_SECRET) {
 
 const app = express();
 app.use(cors({ origin: CLIENT_ORIGIN.split(',') }));
-app.use(
-  '/uploads',
-  express.static(UPLOAD_DIR, {
-    maxAge: '30d',
-    immutable: true,
-    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
-  })
-);
+// Pictures live in MongoDB (Image collection); same /uploads/<name> URLs as before.
+app.get('/uploads/:name', serveImage);
 // Mounted before express.json: uploads and the GitHub webhook need raw bodies.
 app.use('/api', uploads);
 app.use('/api', github);
@@ -50,6 +44,7 @@ try {
   const { embedded } = await connectDb();
   // The embedded dev DB starts empty, so seed it automatically.
   if (embedded) await seedDatabase();
+  await importLegacyUploads();
   await startScheduler();
   app.listen(PORT, () => console.log(`DevX API on http://localhost:${PORT}${embedded ? ' (embedded MongoDB)' : ''}`));
 } catch (err) {

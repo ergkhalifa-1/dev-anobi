@@ -31,15 +31,39 @@ export async function connectDb() {
     throw friendly(new Error('connection refused'), uri, true);
   }
 
+  // Run the embedded server at the address MONGO_URI names (when it's on this
+  // machine), so MongoDB Compass / mongosh with the same URI see the same data.
+  const target = localTarget(uri);
   console.log(`MongoDB not reachable at ${redact(uri)}; starting embedded MongoDB (data in server/.data/db)…`);
   mkdirSync(DATA_DIR, { recursive: true });
-  embedded = await MongoMemoryServer.create({
-    instance: { dbPath: DATA_DIR, storageEngine: 'wiredTiger', dbName: 'devx' },
-    ...(existsSync(LOCAL_BINARY) ? { binary: { systemBinary: LOCAL_BINARY } } : {}),
-  });
-  const embeddedUri = embedded.getUri('devx');
+  const create = (port) =>
+    MongoMemoryServer.create({
+      instance: { dbPath: DATA_DIR, storageEngine: 'wiredTiger', dbName: target.dbName, ...(port ? { port } : {}) },
+      ...(existsSync(LOCAL_BINARY) ? { binary: { systemBinary: LOCAL_BINARY } } : {}),
+    });
+  try {
+    embedded = await create(target.port);
+  } catch (err) {
+    if (!target.port) throw err;
+    console.warn(`Port ${target.port} is busy (${err.message}); using a random port instead.`);
+    embedded = await create();
+  }
+  const embeddedUri = embedded.getUri(target.dbName);
   await mongoose.connect(embeddedUri);
+  console.log(`Embedded MongoDB ready at ${embeddedUri}`);
   return { uri: embeddedUri, embedded: true };
+}
+
+/** Port and database name from a local mongodb:// URI; port is undefined for remote hosts. */
+function localTarget(uri) {
+  try {
+    const u = new URL(uri);
+    const dbName = decodeURIComponent(u.pathname.replace(/^\//, '')) || 'devx';
+    const local = u.protocol === 'mongodb:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) && !uri.includes(',');
+    return { dbName, port: local ? Number(u.port || 27017) : undefined };
+  } catch {
+    return { dbName: 'devx', port: undefined };
+  }
 }
 
 export async function disconnectDb() {

@@ -158,7 +158,7 @@ router.post('/companies/logo', requireAdmin, async (req, res) => {
       img = (await fetchImage(commonsUrl(commonsFile)).catch(() => null)) || img;
     }
     if (!img) return res.status(404).json({ error: 'No logo found for this company' });
-    res.status(201).json({ url: saveImage(img.buf, img.ext) });
+    res.status(201).json({ url: await saveImage(img.buf, img.ext) });
   } catch (err) {
     console.warn(`[companies] logo download failed: ${err.message}`);
     res.status(502).json({ error: 'Could not download the logo' });

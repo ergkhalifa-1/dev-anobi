@@ -142,17 +142,70 @@ router.get(
   })
 );
 
+const HTTP_URL = /^https?:\/\/[^\s]+$/i;
+// Same patterns the client uses to build the embed player.
+const VIDEO_URL =
+  /^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/|(?:www\.)?vimeo\.com\/|(?:www\.)?loom\.com\/(?:share|embed)\/)[\w-]+/i;
+
+/** Whitelist and validate project fields; returns { data } or { error }. */
+function cleanProject(body = {}, partial = false) {
+  const data = {};
+  const str = (k, max) => {
+    if (body[k] === undefined) return;
+    data[k] = String(body[k] ?? '').trim().slice(0, max);
+  };
+  str('name', 80);
+  str('summary', 280);
+  str('repoUrl', 300);
+  str('liveUrl', 300);
+  str('demoVideo', 300);
+  if (body.status !== undefined) {
+    if (!['building', 'shipped', 'paused'].includes(body.status)) return { error: 'Status must be building, shipped or paused' };
+    data.status = body.status;
+  }
+  if (body.stack !== undefined) {
+    if (!Array.isArray(body.stack)) return { error: 'Stack must be a list' };
+    data.stack = [...new Set(body.stack.map((s) => String(s).trim().slice(0, 30)).filter(Boolean))].slice(0, 12);
+  }
+  if (body.images !== undefined) {
+    if (!Array.isArray(body.images) || body.images.length > 4) return { error: 'Up to 4 demo pictures' };
+    if (body.images.some((u) => !UPLOAD_URL.test(u))) return { error: 'Demo pictures must be uploaded images' };
+    data.images = body.images;
+  }
+  if (body.featured !== undefined) data.featured = Boolean(body.featured);
+
+  if (!partial || 'name' in data) if (!data.name) return { error: 'Project name is required' };
+  if (!partial || 'summary' in data) if (!data.summary) return { error: 'Add a short summary' };
+  for (const k of ['repoUrl', 'liveUrl']) {
+    if (data[k] && !HTTP_URL.test(data[k])) return { error: `${k === 'repoUrl' ? 'Repository' : 'Live demo'} link must start with http:// or https://` };
+  }
+  if (data.demoVideo && !VIDEO_URL.test(data.demoVideo)) return { error: 'Demo video must be a YouTube, Vimeo or Loom link' };
+  return { data };
+}
+
+const slugify = (s) =>
+  s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
+
 router.post(
   '/projects',
   requireAdmin,
-  wrap(async (req, res) => res.status(201).json(await Project.create(req.body)))
+  wrap(async (req, res) => {
+    const { data, error } = cleanProject(req.body);
+    if (error) return res.status(400).json({ error });
+    const base = slugify(data.name);
+    let slug = base;
+    for (let i = 2; await Project.exists({ slug }); i++) slug = `${base}-${i}`;
+    res.status(201).json(await Project.create({ ...data, slug }));
+  })
 );
 
 router.patch(
   '/projects/:id',
   requireAdmin,
   wrap(async (req, res) => {
-    const project = await Project.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    const { data, error } = cleanProject(req.body, true);
+    if (error) return res.status(400).json({ error });
+    const project = await Project.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
     if (!project) return res.status(404).json({ error: 'Project not found' });
     res.json(project);
   })

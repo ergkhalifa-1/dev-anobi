@@ -546,11 +546,19 @@ a.link:hover {
 .tabs {
   display: flex;
   height: 53px;
+  /* Labels stay on one line; on narrow screens the row scrolls sideways like X. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tab {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   justify-content: center;
+  padding: 0 16px;
+  white-space: nowrap;
   color: var(--text-2);
   font-weight: 500;
   transition: background 0.2s;

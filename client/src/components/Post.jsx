@@ -17,6 +17,7 @@ import {
 import { api } from '../api.js';
 import { useApp, useProfile } from '../state.jsx';
 import { Avatar, Verified, RichText, compact, relTime } from './ui.jsx';
+import { ProjectCard } from './Projects.jsx';
 
 const KIND_LABEL = {
   project: 'Project update',
@@ -25,36 +26,6 @@ const KIND_LABEL = {
   announcement: 'Announcement',
 };
 
-/** Project embed, shaped like a link-preview card. */
-function ProjectCard({ project }) {
-  const host = (project.liveUrl || project.repoUrl || '').replace(/^https?:\/\//, '').split('/')[0];
-  return (
-    <a
-      className="embed project-embed"
-      href={project.liveUrl || project.repoUrl || '#'}
-      target="_blank"
-      rel="noreferrer"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="embed-media">
-        {project.image ? (
-          <img src={project.image} alt="" />
-        ) : (
-          <div className="embed-placeholder">
-            <span className="embed-placeholder-name">{project.name}</span>
-            <span className="embed-placeholder-stack">{project.stack?.join(' · ')}</span>
-          </div>
-        )}
-        <span className={`status-chip status-${project.status}`}>{project.status}</span>
-      </div>
-      <div className="embed-body">
-        {host && <div className="embed-host">{host}</div>}
-        <div className="embed-title">{project.name}</div>
-        <div className="embed-desc">{project.summary}</div>
-      </div>
-    </a>
-  );
-}
 
 function RepoCard({ repo }) {
   return (

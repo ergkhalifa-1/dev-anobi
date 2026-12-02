@@ -3,20 +3,22 @@ import { Link } from 'react-router-dom';
 import { useProfile } from '../state.jsx';
 import { Avatar, Logo, MenuButton, PageHeader, Tabs } from '../components/ui.jsx';
 import Composer from '../components/Composer.jsx';
+import EditProfile from '../components/EditProfile.jsx';
 import Feed from '../components/Feed.jsx';
-import { CommitList } from './GitHub.jsx';
+import ProjectList from '../components/Projects.jsx';
+import { About, WorkExperience } from '../components/ProfileSections.jsx';
 
-const TABS = ['For you', 'Projects', 'Lessons', 'GitHub'];
+const TABS = ['Posts', 'Projects', 'Work Experience', 'About'];
 
 export default function Home() {
   const profile = useProfile();
   const [tab, setTab] = useState(TABS[0]);
-  const filter = tab === 'Projects' ? (p) => p.kind === 'project' : tab === 'Lessons' ? (p) => p.kind === 'lesson' : null;
+  const [editing, setEditing] = useState(false);
 
   return (
     <>
       <PageHeader title="Home">
-        {/* Mobile-only header row: avatar opens the drawer, logo centred */}
+        {/* Mobile-only header row: avatar opens the profile, logo centred */}
         <div className="mobile-top">
           <Link to={`/${profile.handle}`} className="mobile-avatar" aria-label="Profile">
             <Avatar size={32} />
@@ -26,14 +28,20 @@ export default function Home() {
         </div>
         <Tabs tabs={TABS} active={tab} onChange={setTab} />
       </PageHeader>
-      <div className="desktop-composer">
-        <Composer placeholder={`What are you building, ${profile.name.split(' ')[0]}?`} />
-      </div>
-      {tab === 'GitHub' ? (
-        <CommitList />
-      ) : (
-        <Feed filter={filter} includeCommits={tab === 'For you'} />
+
+      {tab === 'Posts' && (
+        <>
+          <div className="desktop-composer">
+            <Composer placeholder={`What are you building, ${profile.name.split(' ')[0]}?`} />
+          </div>
+          <Feed includeCommits />
+        </>
       )}
+      {tab === 'Projects' && <ProjectList />}
+      {tab === 'Work Experience' && <WorkExperience />}
+      {tab === 'About' && <About onEdit={() => setEditing(true)} />}
+
+      <EditProfile open={editing} onClose={() => setEditing(false)} />
     </>
   );
 }

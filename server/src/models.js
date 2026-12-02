@@ -47,8 +47,10 @@ const projectSchema = new Schema(
     stack: [String],
     status: { type: String, enum: ['building', 'shipped', 'paused'], default: 'building' },
     repoUrl: String,
-    liveUrl: String,
+    liveUrl: String, // live demo
     image: String,
+    images: { type: [String], default: [] }, // demo screenshots (/uploads/…), max 4
+    demoVideo: { type: String, default: '' }, // YouTube / Vimeo / Loom link
     featured: { type: Boolean, default: false },
   },
   { timestamps: true }
@@ -179,5 +181,18 @@ export const GitHubState = model('GitHubState', gitHubStateSchema);
 export const WebhookDelivery = model('WebhookDelivery', webhookDeliverySchema);
 export const User = model('User', userSchema);
 export const Post = model('Post', postSchema);
+// Uploaded pictures (avatars, banners, post/project images, company logos).
+// Stored in MongoDB so they live with the rest of the data; served at /uploads/<name>.
+const imageSchema = new Schema(
+  {
+    name: { type: String, required: true, unique: true, match: /^[\w-]+\.(jpg|png|gif|webp)$/ },
+    contentType: { type: String, required: true, enum: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] },
+    size: { type: Number, required: true },
+    data: { type: Buffer, required: true },
+  },
+  { timestamps: true }
+);
+export const Image = model('Image', imageSchema);
+
 export const Project = model('Project', projectSchema);
 export const Message = model('Message', messageSchema);
