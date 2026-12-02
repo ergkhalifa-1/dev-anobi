@@ -192,7 +192,7 @@ function BottomNav() {
 }
 
 export default function Layout({ children }) {
-  const { composeOpen, setComposeOpen } = useApp();
+  const { composeOpen, setComposeOpen, offline } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   // Braces matter: newer browsers return a Promise from scrollTo, and React
@@ -205,7 +205,15 @@ export default function Layout({ children }) {
     <div className="app">
       <LeftNav />
       <div className="content">
-        <main className="main-col">{children}</main>
+        <main className="main-col">
+          {offline && (
+            <div className="offline-banner" role="status">
+              <span className="offline-dot" />
+              Can’t reach the server. Showing sample content; reconnecting…
+            </div>
+          )}
+          {children}
+        </main>
         <RightSidebar />
       </div>
       <BottomNav />

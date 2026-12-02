@@ -39,25 +39,68 @@ async function request(path, { method = 'GET', body } = {}) {
   const res = await fetch(`/api${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  if (!res.ok) {
+    // Our API always answers errors with { error }. A bare 5xx comes from the dev
+    // proxy while the API is restarting, so treat it as "unreachable", not a failure.
+    const unreachable = res.status >= 500 && !data.error;
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, unreachable });
+  }
   return data;
 }
 
-/** True once we know the API is down, so the UI works from seed data. */
+/**
+ * Offline mode: true only while the API can't be reached. It is NOT permanent.
+ * The API restarts for a few seconds on every server code change, so requests
+ * first retry for ~10s, and while offline we poll /api/health and announce
+ * recovery ('devx:online') so the app reloads real data instead of samples.
+ */
 let offline = false;
 export const isOffline = () => offline;
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// No response at all, or the dev proxy / gateway saying the API is down.
+const isUnreachable = (err) => err.unreachable || !err.status || [502, 503, 504].includes(err.status);
+const RETRY_DELAYS = [500, 1000, 1500, 2000, 2500, 3000, 3500]; // ~14s: a restart takes ~3-6s
+
+let healthTimer = null;
+function setOffline(value) {
+  if (offline === value) return;
+  offline = value;
+  window.dispatchEvent(new Event(value ? 'devx:offline' : 'devx:online'));
+  if (value && !healthTimer) {
+    healthTimer = setInterval(async () => {
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        const body = await res.json();
+        if (res.ok && body.db) {
+          clearInterval(healthTimer);
+          healthTimer = null;
+          setOffline(false);
+        }
+      } catch {
+        /* still down */
+      }
+    }, 2000);
+  }
+}
+
 async function withFallback(fn, fallback) {
-  if (offline) return fallback();
-  try {
-    return await fn();
-  } catch (err) {
-    // Network failure or proxy error (no backend running): go offline.
-    if (!err.status || err.status >= 500) {
-      offline = true;
+  // Already known to be down: don't make the page wait, use samples until recovery.
+  const delays = offline ? [] : RETRY_DELAYS;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await fn();
+      setOffline(false);
+      return result;
+    } catch (err) {
+      if (!isUnreachable(err)) throw err;
+      if (attempt < delays.length) {
+        await sleep(delays[attempt]);
+        continue;
+      }
+      setOffline(true);
       return fallback();
     }
-    throw err;
   }
 }
 
@@ -85,7 +128,8 @@ export const api = {
       () => ({ _id: `local-${Date.now()}`, authorName: authorName || 'Visitor', text, createdAt: new Date().toISOString() })
     ),
 
-  profile: () => withFallback(() => request('/profile'), () => ({})),
+  /** null while offline: callers keep whatever profile they already show. */
+  profile: () => withFallback(() => request('/profile'), () => null),
 
   // GitHub (the token stays on the server; these only return public-safe data)
   githubSummary: () => request('/github/summary'),

@@ -932,3 +932,31 @@ a.small-link:hover {
 .demo-thumb-add:hover {
   background: var(--bg-hover);
 }
+
+/* ---------- Offline notice (API restarting / unreachable) ---------- */
+.offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: color-mix(in srgb, #f4b400 18%, var(--bg));
+  border-bottom: 1px solid color-mix(in srgb, #f4b400 40%, transparent);
+  color: var(--text);
+  font-size: 14px;
+}
+.offline-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #f4b400;
+  animation: offline-pulse 1.2s ease-in-out infinite;
+}
+@keyframes offline-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}

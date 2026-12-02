@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, getToken, setToken } from './api.js';
+import { api, getToken, isOffline, setToken } from './api.js';
 import { profile as defaultProfile } from './config/profile.js';
 
 /** Saved profile fields override the defaults; empty strings mean "cleared". */
@@ -40,13 +40,31 @@ export function AppProvider({ children }) {
     () =>
       api
         .profile()
-        .then((saved) => setProfile(mergeProfile(saved)))
+        // null = API unreachable: keep the profile already shown rather than resetting to defaults.
+        .then((saved) => saved && setProfile(mergeProfile(saved)))
         .catch(() => {}),
     []
   );
 
   useEffect(() => {
     reloadProfile().finally(() => setProfileLoaded(true));
+  }, [reloadProfile]);
+
+  // When the API comes back after a restart, swap sample data for the real thing.
+  const [offline, setOffline] = useState(isOffline());
+  useEffect(() => {
+    const down = () => setOffline(true);
+    const up = () => {
+      setOffline(false);
+      reloadProfile();
+      setFeedVersion((v) => v + 1); // lists that depend on feedVersion refetch
+    };
+    window.addEventListener('devx:offline', down);
+    window.addEventListener('devx:online', up);
+    return () => {
+      window.removeEventListener('devx:offline', down);
+      window.removeEventListener('devx:online', up);
+    };
   }, [reloadProfile]);
 
   const saveProfile = useCallback(async (updates) => {
@@ -116,8 +134,9 @@ export function AppProvider({ children }) {
       profileLoaded,
       saveProfile,
       reloadProfile,
+      offline,
     }),
-    [theme, isAdmin, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile, reloadProfile]
+    [theme, isAdmin, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile, reloadProfile, offline]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

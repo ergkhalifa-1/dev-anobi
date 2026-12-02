@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, GitCommitHorizontal, Mail, Github } from 'lucide-react';
-import { useProfile } from '../state.jsx';
+import { useApp, useProfile } from '../state.jsx';
 import { api, isOffline } from '../api.js';
 import { Avatar, Verified, relTime } from './ui.jsx';
 
@@ -52,6 +52,7 @@ export default function RightSidebar() {
   const onExplore = location.pathname === '/explore';
   const [projects, setProjects] = useState([]);
   const [activity, setActivity] = useState(null);
+  const { feedVersion } = useApp();
 
   useEffect(() => {
     api.projects().then(setProjects);
@@ -70,7 +71,7 @@ export default function RightSidebar() {
         )
       )
       .catch(() => setActivity(isOffline() ? FALLBACK_ACTIVITY : []));
-  }, []);
+  }, [feedVersion]); // refetch after a project is saved or the API comes back
 
   return (
     <aside className="right-col">

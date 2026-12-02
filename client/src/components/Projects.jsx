@@ -376,14 +376,19 @@ function ProjectForm({ initial, onClose, onSaved, onDeleted }) {
  * "Add project" button and an edit pencil on each row.
  */
 export default function ProjectList({ filter, emptyTitle = 'No projects yet', emptyBody = 'Projects will show up here.' }) {
-  const { isAdmin } = useApp();
+  const { isAdmin, feedVersion } = useApp();
   const [projects, setProjects] = useState(null);
   const [editing, setEditing] = useState(null); // project, {} for new, or null
   const [demo, setDemo] = useState(null);
 
+  // Refetches when the API comes back after a restart (feedVersion bumps).
   useEffect(() => {
-    api.projects().then(setProjects);
-  }, []);
+    let alive = true;
+    api.projects().then((list) => alive && setProjects(list));
+    return () => {
+      alive = false;
+    };
+  }, [feedVersion]);
 
   const sortList = (list) =>
     [...list].sort((a, b) => Number(b.featured) - Number(a.featured) || (b.createdAt || '').localeCompare(a.createdAt || ''));
