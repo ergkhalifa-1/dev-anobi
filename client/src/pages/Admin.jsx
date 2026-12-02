@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Briefcase, Check, Copy, FolderGit2, Layers, Mail, MessageSquareText, Plus, RefreshCw, X } from 'lucide-react';
+import { Briefcase, Check, Copy, Download, FolderGit2, Layers, LogOut, Mail, MessageSquareText, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../state.jsx';
 import { PageHeader, Spinner, Tabs, formatInTz, relTime } from '../components/ui.jsx';
@@ -304,6 +304,308 @@ function StackManager() {
   );
 }
 
+// ---------- Security ----------
+const passwordScore = (p) => [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(p)).length;
+const strongEnough = (p) => p.length >= 12 && passwordScore(p) >= 3;
+
+function BackupCodes({ codes, onDone }) {
+  const text = `DevX Portfolio: two-factor backup codes\nEach code works once.\n\n${codes.join('\n')}\n`;
+  return (
+    <div className="backup-codes">
+      <p>
+        <strong>Save these backup codes now.</strong> Each one signs you in once if you lose your phone. They won’t be shown again.
+      </p>
+      <ol className="backup-list">
+        {codes.map((c) => (
+          <li key={c}>
+            <code>{c}</code>
+          </li>
+        ))}
+      </ol>
+      <div className="inline-actions">
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => navigator.clipboard?.writeText(text)}>
+          <Copy size={15} /> <span className="btn-gap">Copy</span>
+        </button>
+        <a className="btn btn-outline btn-sm" download="devx-backup-codes.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}>
+          <Download size={15} /> <span className="btn-gap">Download</span>
+        </a>
+        <button type="button" className="btn btn-primary btn-sm" onClick={onDone}>
+          I’ve saved them
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TwoFactor() {
+  const { account, refreshAccount } = useApp();
+  const [step, setStep] = useState('idle'); // idle | password | scan | codes | disable | regenerate
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [setup, setSetup] = useState(null);
+  const [codes, setCodes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState({ type: '', text: '' });
+
+  const reset = () => {
+    setStep('idle');
+    setPassword('');
+    setCode('');
+    setSetup(null);
+  };
+  const run = async (fn) => {
+    setBusy(true);
+    setMsg({ type: '', text: '' });
+    try {
+      await fn();
+    } catch (err) {
+      setMsg({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!account) return <Spinner />;
+  const on = account.mfaEnabled;
+
+  return (
+    <section className="settings-section">
+      <h2 className="settings-title">Two-factor sign-in</h2>
+      <StatusRow
+        ok={on}
+        label={on ? 'On: a code from your phone is needed to sign in' : 'Off: only your password protects the dashboard'}
+        detail={on ? `${account.backupCodesLeft} backup code${account.backupCodesLeft === 1 ? '' : 's'} left` : 'Recommended. Works with Google Authenticator, Microsoft Authenticator, Authy or 1Password.'}
+      />
+      {!account.mfaAvailable && !on && (
+        <div className="notice">The server needs MFA_ENCRYPTION_KEY in server/.env (run npm run secrets in server/) before two-factor can be turned on.</div>
+      )}
+
+      {codes && <BackupCodes codes={codes} onDone={() => setCodes(null)} />}
+
+      {!codes && step === 'idle' && (
+        <div className="inline-actions">
+          {!on ? (
+            <button className="btn btn-primary" disabled={!account.mfaAvailable} onClick={() => setStep('password')}>
+              <ShieldCheck size={16} /> <span className="btn-gap">Turn on two-factor</span>
+            </button>
+          ) : (
+            <>
+              <button className="btn btn-outline btn-sm" onClick={() => setStep('regenerate')}>
+                New backup codes
+              </button>
+              <button className="btn btn-danger-outline btn-sm" onClick={() => setStep('disable')}>
+                Turn off
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {step === 'password' && (
+        <form
+          className="form stacked-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              setSetup(await api.mfaSetup(password));
+              setStep('scan');
+            });
+          }}
+        >
+          <label className="field">
+            <span>Confirm your password</span>
+            <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <div className="inline-actions">
+            <button className="btn btn-primary btn-sm" disabled={busy || !password}>
+              Continue
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={reset}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {step === 'scan' && setup && (
+        <form
+          className="form stacked-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              const r = await api.mfaEnable(code);
+              setCodes(r.backupCodes);
+              reset();
+              await refreshAccount();
+            });
+          }}
+        >
+          <ol className="steps">
+            <li>Open your authenticator app and choose <strong>Add account → Enter a setup key</strong> (or tap the link below on your phone).</li>
+            <li>
+              Account: <strong>DevX Portfolio</strong> · Key:
+              <span className="copy-row">
+                <code className="setup-key">{setup.secret.match(/.{1,4}/g).join(' ')}</code>
+                <button type="button" className="icon-btn small" aria-label="Copy key" onClick={() => navigator.clipboard?.writeText(setup.secret)}>
+                  <Copy size={16} />
+                </button>
+              </span>
+              Type: <strong>Time-based</strong>
+            </li>
+            <li>
+              <a className="link" href={setup.otpauthUrl}>
+                Open in authenticator app
+              </a>{' '}
+              (on the phone that has the app)
+            </li>
+            <li>Enter the 6-digit code the app shows:</li>
+          </ol>
+          <label className="field">
+            <span>6-digit code</span>
+            <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+          </label>
+          <div className="inline-actions">
+            <button className="btn btn-primary btn-sm" disabled={busy || code.length !== 6}>
+              Turn on
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={reset}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {(step === 'disable' || step === 'regenerate') && (
+        <form
+          className="form stacked-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              if (step === 'disable') await api.mfaDisable(password, code);
+              else setCodes((await api.mfaBackupCodes(password, code)).backupCodes);
+              reset();
+              await refreshAccount();
+            });
+          }}
+        >
+          <p className="muted">{step === 'disable' ? 'Confirm to turn two-factor sign-in off.' : 'Your old backup codes stop working.'}</p>
+          <label className="field">
+            <span>Password</span>
+            <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>6-digit code from your app</span>
+            <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+          </label>
+          <div className="inline-actions">
+            <button className={`btn btn-sm ${step === 'disable' ? 'btn-danger-outline' : 'btn-primary'}`} disabled={busy || !password || code.length !== 6}>
+              {step === 'disable' ? 'Turn off two-factor' : 'Create new codes'}
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={reset}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {msg.text && <div className={msg.type === 'error' ? 'form-error' : 'form-ok'}>{msg.text}</div>}
+    </section>
+  );
+}
+
+function PasswordChange() {
+  const [f, setF] = useState({ current: '', next: '', confirm: '' });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState({ type: '', text: '' });
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const score = passwordScore(f.next);
+  const ok = strongEnough(f.next) && f.next === f.confirm && f.current;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setMsg({ type: '', text: '' });
+    try {
+      await api.changePassword(f.current, f.next);
+      setF({ current: '', next: '', confirm: '' });
+      setMsg({ type: 'ok', text: 'Password changed. Every other device has been signed out.' });
+    } catch (err) {
+      setMsg({ type: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="settings-section">
+      <h2 className="settings-title">Password</h2>
+      <form className="form stacked-form" onSubmit={submit}>
+        <label className="field">
+          <span>Current password</span>
+          <input type="password" required autoComplete="current-password" value={f.current} onChange={set('current')} />
+        </label>
+        <label className="field">
+          <span>New password</span>
+          <input type="password" required minLength={12} maxLength={200} autoComplete="new-password" value={f.next} onChange={set('next')} />
+        </label>
+        {f.next && (
+          <div className={`strength strength-${strongEnough(f.next) ? 'good' : 'weak'}`}>
+            <span className="strength-bar" style={{ width: `${Math.min(100, (Math.min(f.next.length, 16) / 16) * 60 + score * 10)}%` }} />
+            <span className="field-hint">
+              {strongEnough(f.next) ? 'Strong enough' : `Use 12+ characters with 3 of: lower case, upper case, numbers, symbols (${f.next.length} characters, ${score} kinds)`}
+            </span>
+          </div>
+        )}
+        <label className="field">
+          <span>Confirm new password</span>
+          <input type="password" required autoComplete="new-password" value={f.confirm} onChange={set('confirm')} />
+        </label>
+        {f.confirm && f.confirm !== f.next && <div className="form-error">The new passwords don’t match.</div>}
+        {msg.text && <div className={msg.type === 'error' ? 'form-error' : 'form-ok'}>{msg.text}</div>}
+        <div className="inline-actions">
+          <button className="btn btn-primary btn-sm" disabled={busy || !ok}>
+            Change password
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function Sessions() {
+  const { logout } = useApp();
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="settings-section">
+      <h2 className="settings-title">Sessions</h2>
+      <p className="muted settings-help">
+        Admin sessions last 24 hours and live in a secure cookie that page scripts can’t read. Lost a device or signed in somewhere public? Sign out everywhere.
+      </p>
+      <button
+        className="btn btn-danger-outline btn-sm"
+        disabled={busy}
+        onClick={async () => {
+          if (!confirm('Sign out on every device, including this one?')) return;
+          setBusy(true);
+          await api.logoutAll().catch(() => {});
+          await logout();
+        }}
+      >
+        <LogOut size={15} /> <span className="btn-gap">Sign out everywhere</span>
+      </button>
+    </section>
+  );
+}
+
+function SecuritySettings() {
+  return (
+    <>
+      <TwoFactor />
+      <PasswordChange />
+      <Sessions />
+    </>
+  );
+}
+
 // ---------- Overview ----------
 function Overview({ goTo, onEditProfile }) {
   const { profile } = useApp();
@@ -366,7 +668,7 @@ function Overview({ goTo, onEditProfile }) {
   );
 }
 
-const TABS = ['Overview', 'Projects', 'Experience', 'Tech stack', 'GitHub'];
+const TABS = ['Overview', 'Projects', 'Experience', 'Tech stack', 'GitHub', 'Security'];
 const slug = (t) => t.toLowerCase().replace(/\s+/g, '-');
 
 /** Admin dashboard (route is wrapped in RequireAdmin; the API checks every action too). */
@@ -389,6 +691,7 @@ export default function Admin() {
       {tab === 'Experience' && <WorkExperience />}
       {tab === 'Tech stack' && <StackManager />}
       {tab === 'GitHub' && <GitHubSettings />}
+      {tab === 'Security' && <SecuritySettings />}
     </>
   );
 }

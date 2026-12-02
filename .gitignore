@@ -5,3 +5,11 @@ dist/
 .DS_Store
 server/uploads/
 server/.data/
+# Secrets and local-only files
+.env.*
+!.env.example
+*.pem
+*.key
+*.stackdump
+server/.data/
+client/dist/

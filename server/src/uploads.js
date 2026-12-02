@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireAdmin } from './auth.js';
+import { rateLimit } from './security.js';
 import { Image } from './models.js';
 
 /** Where uploads used to be written; only read now, to import old files. */
@@ -82,7 +83,9 @@ export async function serveImage(req, res, next) {
  * POST /api/uploads with the raw image as the body (Content-Type: image/*).
  * Admin only. Returns { url } for use in posts, projects and the profile.
  */
-router.post('/uploads', requireAdmin, raw({ type: 'image/*', limit: MAX_BYTES }), async (req, res, next) => {
+const uploadLimit = rateLimit({ name: 'uploads', windowMs: 10 * 60e3, max: 60 });
+
+router.post('/uploads', uploadLimit, requireAdmin, raw({ type: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], limit: MAX_BYTES }), async (req, res, next) => {
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
     return res.status(400).json({ error: 'Send the image as the request body with an image/* Content-Type' });
   }

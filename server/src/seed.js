@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { User, Post, Project } from './models.js';
 import { connectDb, disconnectDb } from './db.js';
+import { strongPassword } from './security.js';
 
 const hoursAgo = (h) => new Date(Date.now() - h * 3600_000);
 
@@ -17,16 +18,41 @@ export async function migrateProjectStatuses() {
   if (changed) console.log(`[projects] converted ${changed} project status(es) to Live / In Progress`);
 }
 
+/**
+ * Admin account from ADMIN_EMAIL / ADMIN_PASSWORD. Creates it if missing; an
+ * existing password is only replaced with `npm run admin:reset` (so a password
+ * changed on the site isn't silently overwritten). Weak passwords are refused.
+ */
+export async function ensureAdmin({ reset = false } = {}) {
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+    console.warn('ADMIN_EMAIL / ADMIN_PASSWORD not set in .env; skipping admin account.');
+    return;
+  }
+  const email = ADMIN_EMAIL.toLowerCase().trim();
+  const existing = await User.findOne({ email });
+  if (existing && !reset) {
+    console.log(`Admin account exists: ${email} (password unchanged; use npm run admin:reset to replace it)`);
+    return;
+  }
+  if (!strongPassword(ADMIN_PASSWORD)) {
+    console.error('ADMIN_PASSWORD is too weak: use 12+ characters with 3 of lower case, upper case, numbers, symbols. Admin not saved.');
+    process.exitCode = 1;
+    return;
+  }
+  const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
+  await User.updateOne(
+    { email },
+    { $set: { passwordHash, role: 'admin' }, $inc: { tokenVersion: existing ? 1 : 0 } }, // reset signs out every device
+    { upsert: true }
+  );
+  console.log(existing ? `Admin password reset: ${email} (all sessions signed out)` : `Admin account created: ${email}`);
+  console.log('Tip: you can now remove ADMIN_PASSWORD from server/.env; the hashed password is stored in the database.');
+}
+
 /** Creates the admin account (from env) and sample content if the DB is empty. */
 export async function seedDatabase() {
-  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
-  if (ADMIN_EMAIL && ADMIN_PASSWORD) {
-    const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
-    await User.findOneAndUpdate({ email: ADMIN_EMAIL.toLowerCase() }, { passwordHash, role: 'admin' }, { upsert: true });
-    console.log(`Admin account ready: ${ADMIN_EMAIL}`);
-  } else {
-    console.warn('ADMIN_EMAIL / ADMIN_PASSWORD not set in .env; skipping admin account.');
-  }
+  await ensureAdmin();
 
   if ((await Post.countDocuments()) > 0) return;
 
@@ -80,11 +106,12 @@ export async function seedDatabase() {
   console.log('Seeded sample projects and posts.');
 }
 
-// Run directly: `npm run seed`
+// Run directly: `npm run seed` (or `npm run admin:reset` to replace the admin password)
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     await connectDb();
-    await seedDatabase();
+    if (process.argv.includes('--reset-admin')) await ensureAdmin({ reset: true });
+    else await seedDatabase();
   } catch (err) {
     console.error(err.friendly ? err.message : err);
     process.exitCode = 1;

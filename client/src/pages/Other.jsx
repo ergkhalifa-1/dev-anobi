@@ -219,6 +219,8 @@ export function Login() {
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [needCode, setNeedCode] = useState(false); // step 2: authenticator code
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -234,7 +236,8 @@ export function Login() {
   // Back to the admin page that sent us here, or the dashboard.
   useEffect(() => {
     const from = location.state?.from;
-    const safe = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//'); // same-site paths only
+    // Same-site paths only: no "//host", "/\host" or control characters (open-redirect tricks).
+    const safe = typeof from === 'string' && /^\/(?![/\\])[^\\\s]*$/.test(from);
     if (isAdmin) navigate(safe ? from : '/admin', { replace: true });
   }, [isAdmin, navigate, location.state]);
 
@@ -243,9 +246,11 @@ export function Login() {
     setBusy(true);
     setError('');
     try {
-      await login(email, password);
+      const result = await login(email, password, needCode ? code : undefined);
+      if (result?.mfaRequired) setNeedCode(true);
     } catch (err) {
       setError(err.status ? err.message : 'The API is not running. Start the server to sign in.');
+      if (needCode) setCode('');
     } finally {
       setBusy(false);
     }
@@ -254,21 +259,55 @@ export function Login() {
   return (
     <>
       <PageHeader back title="Admin sign in" />
-      <form className="form login-form" onSubmit={submit}>
-        <h2 className="login-title">Sign in to DevX</h2>
+      <form className="form login-form" onSubmit={submit} autoComplete="on">
+        <h2 className="login-title">{needCode ? 'Two-factor check' : 'Sign in to DevX'}</h2>
         {isOffline() && <div className="form-error">Offline mode: the API isn't reachable, so sign-in won't work.</div>}
-        <label className="field">
-          <span>Email</span>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-        </label>
+        {!needCode ? (
+          <>
+            <label className="field">
+              <span>Email</span>
+              <input type="email" required maxLength={120} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input type="password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            </label>
+          </>
+        ) : (
+          <>
+            <p className="muted">Open your authenticator app and enter the 6-digit code for DevX Portfolio. No phone? Use one of your backup codes.</p>
+            <label className="field">
+              <span>Code</span>
+              <input
+                required
+                autoFocus
+                maxLength={12}
+                inputMode="text"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </label>
+          </>
+        )}
         {error && <div className="form-error">{error}</div>}
         <button className="btn btn-primary btn-block btn-lg" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? 'Checking…' : needCode ? 'Verify' : 'Sign in'}
         </button>
+        {needCode && (
+          <button
+            type="button"
+            className="link small-link"
+            onClick={() => {
+              setNeedCode(false);
+              setCode('');
+              setError('');
+            }}
+          >
+            Back
+          </button>
+        )}
       </form>
     </>
   );

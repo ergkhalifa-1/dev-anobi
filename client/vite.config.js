@@ -53,13 +53,34 @@ function apiOfflineGuard() {
   };
 }
 
-export default defineConfig({
+// Security headers for the dev/preview servers. (In production the Express
+// server sends these plus a strict Content-Security-Policy; Vite's dev mode
+// needs inline scripts for hot reload, so the CSP is only applied there.)
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+};
+
+export default defineConfig(({ mode }) => ({
   plugins: [react(), apiOfflineGuard()],
   server: {
     port: 5173,
+    host: 'localhost', // dev server only reachable from this computer
+    strictPort: true,
+    headers: SECURITY_HEADERS,
+    fs: { strict: true, deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**'] },
     proxy: {
       '/api': `http://localhost:${API_PORT}`,
       '/uploads': `http://localhost:${API_PORT}`,
     },
   },
-});
+  preview: { headers: SECURITY_HEADERS },
+  build: {
+    sourcemap: false, // don't publish readable source code
+  },
+  // Production builds: no debugger statements or console.log/debug output.
+  esbuild: mode === 'production' ? { drop: ['debugger'], pure: ['console.log', 'console.debug', 'console.info'] } : {},
+}));

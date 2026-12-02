@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAdmin } from './auth.js';
+import { rateLimit } from './security.js';
 import { saveImage, sniff } from './uploads.js';
 
 /**
@@ -112,7 +113,9 @@ function merge(q, wiki, clearbit) {
 const cache = new Map(); // query -> { at, results }
 const CACHE_MS = 10 * 60e3;
 
-router.get('/companies/search', requireAdmin, async (req, res) => {
+const lookupLimit = rateLimit({ name: 'company-lookup', windowMs: 60e3, max: 60 });
+
+router.get('/companies/search', lookupLimit, requireAdmin, async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 80);
   if (q.length < 2) return res.json({ results: [] });
   const hit = cache.get(q.toLowerCase());
@@ -143,7 +146,7 @@ async function fetchImage(url) {
 /** PNG width from the IHDR chunk; favicons are usually PNG. */
 const pngWidth = (img) => (img?.ext === 'png' && img.buf.length > 24 ? img.buf.readUInt32BE(16) : Infinity);
 
-router.post('/companies/logo', requireAdmin, async (req, res) => {
+router.post('/companies/logo', lookupLimit, requireAdmin, async (req, res) => {
   const domain = String(req.body?.domain || '').toLowerCase();
   const commonsFile = String(req.body?.commonsFile || '');
   if (domain && !DOMAIN.test(domain)) return res.status(400).json({ error: 'That is not a valid domain' });

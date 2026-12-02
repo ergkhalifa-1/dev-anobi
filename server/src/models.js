@@ -11,8 +11,18 @@ export const CONTACT_TYPES = [
 const userSchema = new Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, required: true }, // bcrypt, cost 12
     role: { type: String, enum: ['admin'], default: 'admin' },
+    // Bumped on password change / "sign out everywhere": older sessions stop working.
+    tokenVersion: { type: Number, default: 0 },
+    // Two-factor sign-in (authenticator app). Secrets are AES-256-GCM encrypted.
+    mfa: {
+      enabled: { type: Boolean, default: false },
+      secretEnc: { type: String, default: '' },
+      pendingSecretEnc: { type: String, default: '' }, // during setup, until the first code is confirmed
+      backupCodeHashes: { type: [String], default: [] },
+      lastStep: { type: Number, default: -1 }, // last accepted 30s step (no code reuse)
+    },
   },
   { timestamps: true }
 );
@@ -30,7 +40,7 @@ const postSchema = new Schema(
   {
     kind: { type: String, enum: ['post', 'project', 'lesson', 'repo', 'announcement'], default: 'post' },
     text: { type: String, default: '', maxlength: 2000 },
-    tags: [String],
+    tags: { type: [{ type: String, maxlength: 30 }], validate: [(v) => v.length <= 10, 'At most 10 tags'] },
     images: {
       type: [String],
       validate: [(v) => v.length <= 4, 'A post can have at most 4 images'],
@@ -47,8 +57,8 @@ const postSchema = new Schema(
 
 const projectSchema = new Schema(
   {
-    name: { type: String, required: true, trim: true },
-    slug: { type: String, required: true, unique: true },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    slug: { type: String, required: true, unique: true, maxlength: 80 },
     summary: { type: String, required: true },
     stack: [String],
     // live = finished and available to use; in-progress = still being built.

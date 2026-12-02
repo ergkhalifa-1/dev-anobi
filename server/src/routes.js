@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
 import { User, Post, Project, Message, Profile, GitHubRepo, CONTACT_TYPES } from './models.js';
 import { getUsername } from './github/sync.js';
-import { signToken, optionalAuth, requireAdmin } from './auth.js';
+import { optionalAuth, requireAdmin } from './auth.js';
 import { addToStack, newItems, skillsOf } from './stack.js';
+import { escapeRegex, rateLimit } from './security.js';
 
 const router = Router();
 
@@ -21,50 +22,36 @@ function toClientPost(post, visitorId) {
   };
 }
 
+/** Up to 10 short tags, lower-case, letters/numbers only. */
+function cleanTags(tags) {
+  if (!Array.isArray(tags)) return [];
+  return [...new Set(tags.filter((t) => typeof t === 'string').map((t) => t.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30)).filter(Boolean))].slice(0, 10);
+}
+
+/** True only for a current admin session (same checks as requireAdmin). */
+async function isAdminSession(req) {
+  if (req.user?.role !== 'admin' || !mongoose.isValidObjectId(req.user.sub)) return false;
+  const user = await User.findOne({ _id: req.user.sub, role: 'admin' }, { tokenVersion: 1 }).lean();
+  return Boolean(user) && (user.tokenVersion || 0) === (req.user.ver || 0);
+}
+
 /** Only accept images this server stored (see uploads.js), max 4. */
 function cleanImages(images) {
   if (!Array.isArray(images)) return [];
   return images.filter((u) => typeof u === 'string' && /^\/uploads\/[\w-]+\.(jpg|png|gif|webp)$/.test(u)).slice(0, 4);
 }
 
-// ---------- Auth ----------
-// Slow down password guessing: 10 failed sign-ins per IP per 15 minutes.
-const LOGIN_WINDOW_MS = 15 * 60e3;
-const LOGIN_MAX_FAILS = 10;
-const loginFails = new Map(); // ip -> { count, until }
-
-router.post(
-  '/auth/login',
-  wrap(async (req, res) => {
-    const ip = req.ip || 'unknown';
-    const now = Date.now();
-    const entry = loginFails.get(ip);
-    if (entry && entry.until > now && entry.count >= LOGIN_MAX_FAILS) {
-      const minutes = Math.ceil((entry.until - now) / 60e3);
-      return res.status(429).json({ error: `Too many sign-in attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
-    }
-    const { email, password } = req.body || {};
-    const user = await User.findOne({ email: String(email || '').toLowerCase().trim() });
-    if (!user || user.role !== 'admin' || !(await bcrypt.compare(String(password || ''), user.passwordHash))) {
-      const fresh = !entry || entry.until <= now;
-      loginFails.set(ip, { count: fresh ? 1 : entry.count + 1, until: fresh ? now + LOGIN_WINDOW_MS : entry.until });
-      if (loginFails.size > 5000) loginFails.clear();
-      return res.status(401).json({ error: 'Invalid email or password' });
-    }
-    loginFails.delete(ip);
-    res.json({ token: signToken(user), user: { email: user.email, role: user.role } });
-  })
-);
-
-router.get('/auth/me', requireAdmin, (req, res) => res.json({ user: req.user }));
+// (Sign-in, sessions and two-factor routes live in authRoutes.js.)
 
 // ---------- Posts ----------
 router.get(
   '/posts',
   wrap(async (req, res) => {
     const filter = {};
-    if (req.query.kind) filter.kind = req.query.kind;
-    if (req.query.q) filter.text = { $regex: String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    if (typeof req.query.kind === 'string') filter.kind = req.query.kind.slice(0, 20);
+    if (typeof req.query.q === 'string' && req.query.q.trim()) {
+      filter.text = { $regex: escapeRegex(req.query.q.trim().slice(0, 100)), $options: 'i' };
+    }
     const posts = await Post.find(filter).populate('project').sort({ pinned: -1, createdAt: -1 }).limit(100);
     res.json(posts.map((p) => toClientPost(p, req.query.visitor)));
   })
@@ -83,10 +70,13 @@ router.post(
   '/posts',
   requireAdmin,
   wrap(async (req, res) => {
-    const { kind, text = '', tags, pinned, project } = req.body || {};
+    const { kind, pinned, project } = req.body || {};
+    const text = typeof req.body?.text === 'string' ? req.body.text : '';
+    const tags = cleanTags(req.body?.tags);
     const images = cleanImages(req.body?.images);
     if (!text.trim() && !images.length) return res.status(400).json({ error: 'A post needs text or at least one image' });
-    const post = await Post.create({ kind, text, tags, images, pinned, project: project || undefined });
+    if (project && !mongoose.isValidObjectId(project)) return res.status(400).json({ error: 'Invalid project' });
+    const post = await Post.create({ kind, text, tags, images, pinned: Boolean(pinned), project: project || undefined });
     res.status(201).json(toClientPost(await post.populate('project')));
   })
 );
@@ -98,6 +88,10 @@ router.patch(
     const allowed = ['kind', 'text', 'tags', 'images', 'pinned', 'project'];
     const update = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => allowed.includes(k)));
     if ('images' in update) update.images = cleanImages(update.images);
+    if ('tags' in update) update.tags = cleanTags(update.tags);
+    if ('text' in update && typeof update.text !== 'string') return res.status(400).json({ error: 'Text must be text' });
+    if ('pinned' in update) update.pinned = Boolean(update.pinned);
+    if (update.project && !mongoose.isValidObjectId(update.project)) return res.status(400).json({ error: 'Invalid project' });
     const post = await Post.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true }).populate('project');
     if (!post) return res.status(404).json({ error: 'Post not found' });
     res.json(toClientPost(post));
@@ -113,8 +107,14 @@ router.delete(
   })
 );
 
+// Visitors can like and comment; limit how fast one address can do it.
+const likeLimit = rateLimit({ name: 'likes', windowMs: 60e3, max: 60 });
+const commentLimit = rateLimit({ name: 'comments', windowMs: 10 * 60e3, max: 10, message: 'You’re commenting too fast. Try again in a few minutes.' });
+const contactLimit = rateLimit({ name: 'contact', windowMs: 60 * 60e3, max: 5, message: 'Too many messages sent. Please try again later or use email.' });
+
 router.post(
   '/posts/:id/like',
+  likeLimit,
   wrap(async (req, res) => {
     const visitor = String(req.body?.visitor || '').slice(0, 64);
     if (!visitor) return res.status(400).json({ error: 'visitor id required' });
@@ -128,11 +128,14 @@ router.post(
 
 router.post(
   '/posts/:id/comments',
+  commentLimit,
   optionalAuth,
   wrap(async (req, res) => {
-    const { authorName, text } = req.body || {};
-    if (!text?.trim()) return res.status(400).json({ error: 'Comment text required' });
-    const isOwner = req.user?.role === 'admin';
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const authorName = typeof req.body?.authorName === 'string' ? req.body.authorName.trim().slice(0, 50) : '';
+    if (!text) return res.status(400).json({ error: 'Comment text required' });
+    if (text.length > 280) return res.status(400).json({ error: 'Comments can be up to 280 characters' });
+    const isOwner = await isAdminSession(req);
     const post = await Post.findByIdAndUpdate(
       req.params.id,
       { $push: { comments: { authorName: isOwner ? 'owner' : authorName || 'Visitor', text, isOwner } } },
@@ -364,9 +367,13 @@ router.patch(
 // ---------- Contact ----------
 router.post(
   '/contact',
+  contactLimit,
   wrap(async (req, res) => {
-    const { name, email, body } = req.body || {};
-    if (!name?.trim() || !email?.includes('@') || !body?.trim()) {
+    const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const name = str(req.body?.name, 80);
+    const email = str(req.body?.email, 120);
+    const body = str(req.body?.body, 2000);
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !body) {
       return res.status(400).json({ error: 'Name, a valid email and a message are required' });
     }
     await Message.create({ name, email, body });
@@ -384,6 +391,7 @@ router.patch(
   '/contact/:id',
   requireAdmin,
   wrap(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Message not found' });
     const msg = await Message.findByIdAndUpdate(req.params.id, { read: Boolean(req.body?.read) }, { new: true });
     if (!msg) return res.status(404).json({ error: 'Message not found' });
     res.json(msg);

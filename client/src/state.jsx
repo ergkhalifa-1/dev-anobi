@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, getToken, isOffline, setToken } from './api.js';
+import { api, hasAdminHint, isOffline, setAdminHint } from './api.js';
 import { profile as defaultProfile } from './config/profile.js';
 
 /** Saved profile fields override the defaults; empty strings mean "cleared". */
@@ -93,27 +93,49 @@ export function AppProvider({ children }) {
 
   // authReady: we know whether this browser is the signed-in admin. Admin-only
   // pages wait for it, so a page refresh doesn't bounce the admin to /login.
-  const [authReady, setAuthReady] = useState(() => !getToken());
+  // The session is an httpOnly cookie; we only keep a hint that this browser
+  // signed in before, so ordinary visitors never call /auth/me.
+  const [authReady, setAuthReady] = useState(() => !hasAdminHint());
+  const [account, setAccount] = useState(null); // { email, mfaEnabled, backupCodesLeft, mfaAvailable }
+  const refreshAccount = useCallback(
+    () =>
+      api.me().then(({ user }) => {
+        setAccount(user);
+        setIsAdmin(true);
+        return user;
+      }),
+    []
+  );
   useEffect(() => {
-    if (!getToken()) return;
-    api
-      .me()
-      .then(() => setIsAdmin(true))
+    if (!hasAdminHint()) return;
+    refreshAccount()
       .catch((err) => {
-        // Only forget the token when the server rejects it, not when it's briefly down.
-        if (err.status === 401) setToken(null);
+        // Only forget the hint when the server says the session is gone, not when it's briefly down.
+        if (err.status === 401) setAdminHint(false);
       })
       .finally(() => setAuthReady(true));
-  }, []);
+  }, [refreshAccount]);
 
-  const login = useCallback(async (email, password) => {
-    const { token } = await api.login(email, password);
-    setToken(token);
-    setIsAdmin(true);
-  }, []);
+  /** Resolves { mfaRequired: true } when a 6-digit code is still needed. */
+  const login = useCallback(
+    async (email, password, code) => {
+      try {
+        await api.login(email, password, code);
+      } catch (err) {
+        if (err.data?.mfaRequired && !code) return { mfaRequired: true };
+        throw err;
+      }
+      setAdminHint(true);
+      await refreshAccount();
+      return { ok: true };
+    },
+    [refreshAccount]
+  );
 
-  const logout = useCallback(() => {
-    setToken(null);
+  const logout = useCallback(async () => {
+    await api.logout().catch(() => {});
+    setAdminHint(false);
+    setAccount(null);
     setIsAdmin(false);
   }, []);
 
@@ -128,6 +150,8 @@ export function AppProvider({ children }) {
       toggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
       isAdmin,
       authReady,
+      account,
+      refreshAccount,
       login,
       logout,
       bookmarks,
@@ -144,7 +168,7 @@ export function AppProvider({ children }) {
       reloadProfile,
       offline,
     }),
-    [theme, isAdmin, authReady, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile, reloadProfile, offline]
+    [theme, isAdmin, authReady, account, refreshAccount, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile, reloadProfile, offline]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

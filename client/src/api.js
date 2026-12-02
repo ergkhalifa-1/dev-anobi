@@ -1,7 +1,9 @@
 import { seedPosts, seedProjects } from './data/seed.js';
 
-const TOKEN_KEY = 'devx-token';
 const VISITOR_KEY = 'devx-visitor';
+// Only a hint that this browser has signed in before (so visitors don't call /auth/me).
+// The session itself is an httpOnly cookie that JavaScript can't read.
+const ADMIN_HINT_KEY = 'devx-admin';
 
 function safeGet(key) {
   try {
@@ -19,8 +21,10 @@ function safeSet(key, value) {
   }
 }
 
-export const getToken = () => safeGet(TOKEN_KEY);
-export const setToken = (t) => safeSet(TOKEN_KEY, t);
+export const hasAdminHint = () => safeGet(ADMIN_HINT_KEY) === '1';
+export const setAdminHint = (on) => safeSet(ADMIN_HINT_KEY, on ? '1' : null);
+// Sessions used to be stored here; remove any old token left in the browser.
+safeSet('devx-token', null);
 
 /** Anonymous id so visitors can like posts without an account. */
 export function visitorId() {
@@ -34,16 +38,15 @@ export function visitorId() {
 
 async function request(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
-  const token = getToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`/api${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  // Same-origin requests send the session cookie automatically.
+  const res = await fetch(`/api${path}`, { method, headers, credentials: 'same-origin', body: body ? JSON.stringify(body) : undefined });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     // Our API always answers errors with { error }. A bare 5xx comes from the dev
     // proxy while the API is restarting, so treat it as "unreachable", not a failure.
     const unreachable = res.status >= 500 && !data.error;
-    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, unreachable });
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, unreachable, data });
   }
   return data;
 }
@@ -149,7 +152,8 @@ export const api = {
   uploadImage: async (file) => {
     const res = await fetch('/api/uploads', {
       method: 'POST',
-      headers: { 'Content-Type': file.type, Authorization: `Bearer ${getToken()}` },
+      headers: { 'Content-Type': file.type },
+      credentials: 'same-origin',
       body: file,
     });
     const data = await res.json().catch(() => ({}));
@@ -167,8 +171,16 @@ export const api = {
   deleteProject: (id) => request(`/projects/${id}`, { method: 'DELETE' }),
   deletePost: (id) => request(`/posts/${id}`, { method: 'DELETE' }),
 
-  login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
+  // Admin sign-in & security
+  login: (email, password, code) => request('/auth/login', { method: 'POST', body: { email, password, ...(code ? { code } : {}) } }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  logoutAll: () => request('/auth/logout-all', { method: 'POST' }),
   me: () => request('/auth/me'),
+  changePassword: (password, newPassword) => request('/auth/password', { method: 'POST', body: { password, newPassword } }),
+  mfaSetup: (password) => request('/auth/mfa/setup', { method: 'POST', body: { password } }),
+  mfaEnable: (code) => request('/auth/mfa/enable', { method: 'POST', body: { code } }),
+  mfaDisable: (password, code) => request('/auth/mfa/disable', { method: 'POST', body: { password, code } }),
+  mfaBackupCodes: (password, code) => request('/auth/mfa/backup-codes', { method: 'POST', body: { password, code } }),
   contact: (body) => request('/contact', { method: 'POST', body }),
 };
 
