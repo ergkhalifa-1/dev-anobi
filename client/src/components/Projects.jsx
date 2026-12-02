@@ -43,19 +43,47 @@ const projectLink = (p) => p.liveUrl || p.repoUrl || '';
 const hostOf = (url) => url.replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
 
 /**
- * Project as an X-style link card: picture (or name placeholder), then host,
- * title and summary. The whole card opens the live link (or the repo).
+ * A picture that adapts to whatever space it's given. If its shape is close to
+ * the space, it fills it (cover). Otherwise it's shown whole (contain) over a
+ * blurred copy of itself, so tall phone screenshots or square logos aren't
+ * cropped and there are no empty bars.
+ */
+export function FitImage({ src, alt = '' }) {
+  const [fill, setFill] = useState(false);
+  const onLoad = (e) => {
+    const img = e.currentTarget;
+    const box = img.parentElement.getBoundingClientRect();
+    if (!img.naturalWidth || !box.width || !box.height) return;
+    const ratio = img.naturalWidth / img.naturalHeight / (box.width / box.height);
+    setFill(ratio > 0.85 && ratio < 1.18); // within ~15%: cropping is barely noticeable
+  };
+  return (
+    <span className={`fit-img ${fill ? 'fill' : ''}`}>
+      <img className="fit-bg" src={src} alt="" aria-hidden="true" loading="lazy" />
+      <img className="fit-fg" src={src} alt={alt} loading="lazy" onLoad={onLoad} />
+    </span>
+  );
+}
+
+/**
+ * Project as an X-style link card: demo pictures (or name placeholder), then
+ * host, title and summary. The whole card opens the live link (or the repo).
+ * 1 picture fills the card; 2–4 are laid out like an X photo grid.
  */
 export function ProjectCard({ project }) {
   const link = projectLink(project);
-  const picture = project.images?.[0] || project.image;
+  const pictures = (project.images?.length ? project.images : project.image ? [project.image] : []).slice(0, 4);
   const Tag = link ? 'a' : 'div';
   const linkProps = link ? { href: link, target: '_blank', rel: 'noreferrer', onClick: (e) => e.stopPropagation() } : {};
   return (
     <Tag className={`embed project-embed ${link ? '' : 'no-link'}`} {...linkProps}>
-      <div className="embed-media">
-        {picture ? (
-          <img src={picture} alt="" loading="lazy" />
+      <div className={`embed-media ${pictures.length > 1 ? `embed-grid count-${pictures.length}` : ''}`}>
+        {pictures.length ? (
+          pictures.map((src) => (
+            <span key={src} className="embed-cell">
+              <FitImage src={src} alt={`${project.name} screenshot`} />
+            </span>
+          ))
         ) : (
           <div className="embed-placeholder">
             <span className="embed-placeholder-name">{project.name}</span>

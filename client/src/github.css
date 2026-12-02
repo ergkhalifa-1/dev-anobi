@@ -1211,3 +1211,67 @@ a.small-link:hover {
 .profile-about {
   border-top: 1px solid var(--border);
 }
+
+/* ---------- Demo pictures that fit any shape ---------- */
+.fit-img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+/* Blurred copy fills the space around pictures of a different shape */
+.fit-img .fit-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(20px) brightness(0.55) saturate(1.2);
+  transform: scale(1.15);
+}
+.fit-img .fit-fg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.fit-img.fill .fit-fg {
+  object-fit: cover;
+}
+.fit-img.fill .fit-bg {
+  display: none;
+}
+.embed-cell {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+/* 2–4 pictures: X-style grid inside the card */
+.embed-grid {
+  display: grid;
+  gap: 2px;
+  background: var(--border);
+}
+.embed-grid.count-2 {
+  grid-template-columns: 1fr 1fr;
+}
+.embed-grid.count-3 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.embed-grid.count-3 .embed-cell:first-child {
+  grid-row: span 2;
+}
+.embed-grid.count-4 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+/* Gentle zoom on hover applies to the visible picture only */
+.project-embed:hover .embed-media .fit-bg {
+  transform: scale(1.15);
+}
