@@ -19,7 +19,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useApp, useProfile } from '../state.jsx';
-import { Avatar, Logo, Modal, Verified } from './ui.jsx';
+import { Avatar, Modal, Verified } from './ui.jsx';
 import Composer from './Composer.jsx';
 import RightSidebar from './RightSidebar.jsx';
 
@@ -74,9 +74,6 @@ function LeftNav() {
   return (
     <header className="left-col">
       <div className="left-inner">
-        <Link to="/" className="nav-logo" aria-label="DevX home">
-          <Logo size={30} />
-        </Link>
         <nav className="nav-list">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className="nav-item">

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Heart, Rocket, Star } from 'lucide-react';
 import { api, isOffline } from '../api.js';
 import { useApp, useProfile } from '../state.jsx';
-import { Avatar, Empty, Logo, PageHeader, Spinner, Tabs, relTime } from '../components/ui.jsx';
+import { Avatar, Empty, PageHeader, Spinner, Tabs, relTime } from '../components/ui.jsx';
 import Post from '../components/Post.jsx';
 
 export function Notifications() {
@@ -161,7 +161,6 @@ export function Login() {
     <>
       <PageHeader back title="Admin sign in" />
       <form className="form login-form" onSubmit={submit}>
-        <Logo size={40} />
         <h2 className="login-title">Sign in to DevX</h2>
         {isOffline() && <div className="form-error">Offline mode: the API isn't reachable, so sign-in won't work.</div>}
         <label className="field">

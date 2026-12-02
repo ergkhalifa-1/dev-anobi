@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useProfile } from '../state.jsx';
-import { Avatar, Logo, MenuButton, PageHeader, Tabs } from '../components/ui.jsx';
+import { Avatar, MenuButton, PageHeader, Tabs } from '../components/ui.jsx';
 import Composer from '../components/Composer.jsx';
 import EditProfile from '../components/EditProfile.jsx';
 import Feed from '../components/Feed.jsx';
@@ -23,7 +23,6 @@ export default function Home() {
           <Link to={`/${profile.handle}`} className="mobile-avatar" aria-label="Profile">
             <Avatar size={32} />
           </Link>
-          <Logo size={26} />
           <MenuButton />
         </div>
         <Tabs tabs={TABS} active={tab} onChange={setTab} />
