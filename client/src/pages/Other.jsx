@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Heart, Rocket, Star } from 'lucide-react';
+import { api, isOffline } from '../api.js';
+import { useApp, useProfile } from '../state.jsx';
+import { Avatar, Empty, Logo, PageHeader, Spinner, Tabs, relTime } from '../components/ui.jsx';
+import Post from '../components/Post.jsx';
+
+export function Notifications() {
+  const profile = useProfile();
+  const [tab, setTab] = useState('All');
+  const [posts, setPosts] = useState(null);
+  useEffect(() => {
+    api.posts().then(setPosts);
+  }, []);
+  // Derived notifications: recent comments and milestone posts.
+  const items = (posts || [])
+    .flatMap((p) => [
+      ...(p.comments || [])
+        .filter((c) => !c.isOwner)
+        .map((c) => ({ id: c._id, icon: Heart, kind: 'mention', who: c.authorName, text: `replied: "${c.text}"`, at: c.createdAt, post: p.id })),
+      ...(p.kind === 'project' ? [{ id: `n-${p.id}`, icon: Rocket, kind: 'all', who: profile.name, text: `posted a project update: ${p.project?.name}`, at: p.createdAt, post: p.id }] : []),
+      ...(p.likeCount >= 50 ? [{ id: `l-${p.id}`, icon: Star, kind: 'all', who: `${p.likeCount} people`, text: 'liked a post', at: p.createdAt, post: p.id }] : []),
+    ])
+    .filter((n) => tab === 'All' || n.kind === 'mention')
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
+  const navigate = useNavigate();
+
+  return (
+    <>
+      <PageHeader title="Notifications">
+        <Tabs tabs={['All', 'Mentions']} active={tab} onChange={setTab} />
+      </PageHeader>
+      {!posts ? (
+        <Spinner />
+      ) : !items.length ? (
+        <Empty title="Nothing to see here yet" body="Replies and milestones show up here." />
+      ) : (
+        items.map((n) => (
+          <article key={n.id} className="post notification" onClick={() => navigate(`/post/${n.post}`)}>
+            <div className="post-row">
+              <div className="post-gutter notif-icon">
+                <n.icon size={28} />
+              </div>
+              <div className="post-main">
+                <Avatar name={n.who} src={null} size={32} />
+                <div className="notif-text">
+                  <strong>{n.who}</strong> {n.text}
+                  <span className="post-handle"> · {relTime(n.at)}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        ))
+      )}
+    </>
+  );
+}
+
+export function Messages() {
+  const profile = useProfile();
+  const [form, setForm] = useState({ name: '', email: '', body: '' });
+  const [state, setState] = useState({ status: 'idle', error: '' });
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const send = async (e) => {
+    e.preventDefault();
+    setState({ status: 'sending', error: '' });
+    try {
+      await api.contact(form);
+      setState({ status: 'sent', error: '' });
+      setForm({ name: '', email: '', body: '' });
+    } catch (err) {
+      setState({
+        status: 'idle',
+        error: err.status ? err.message : `Couldn't reach the server. Email ${profile.email} instead.`,
+      });
+    }
+  };
+
+  return (
+    <>
+      <PageHeader title="Messages" />
+      <div className="dm-head">
+        <Avatar size={64} />
+        <div className="profile-name">{profile.name}</div>
+        <div className="post-handle">@{profile.handle}</div>
+        <p className="muted">Usually replies within a day. Messages go straight to my inbox.</p>
+      </div>
+      <form className="form" onSubmit={send}>
+        <label className="field">
+          <span>Name</span>
+          <input required maxLength={80} value={form.name} onChange={set('name')} />
+        </label>
+        <label className="field">
+          <span>Email</span>
+          <input required type="email" maxLength={120} value={form.email} onChange={set('email')} />
+        </label>
+        <label className="field">
+          <span>Message</span>
+          <textarea required rows={5} maxLength={2000} value={form.body} onChange={set('body')} />
+        </label>
+        {state.error && <div className="form-error">{state.error}</div>}
+        {state.status === 'sent' && <div className="form-ok">Message sent. Thanks for reaching out!</div>}
+        <button className="btn btn-primary btn-block" disabled={state.status === 'sending'}>
+          {state.status === 'sending' ? 'Sending…' : 'Send message'}
+        </button>
+      </form>
+    </>
+  );
+}
+
+export function Bookmarks() {
+  const profile = useProfile();
+  const { bookmarks } = useApp();
+  const [posts, setPosts] = useState(null);
+  useEffect(() => {
+    api.posts().then(setPosts);
+  }, []);
+  const saved = (posts || []).filter((p) => bookmarks.includes(p.id));
+  return (
+    <>
+      <PageHeader title="Bookmarks" subtitle={`@${profile.handle}`} />
+      {!posts ? (
+        <Spinner />
+      ) : saved.length ? (
+        saved.map((p) => <Post key={p.id} post={p} />)
+      ) : (
+        <Empty title="Save posts for later" body="Bookmark posts to easily find them again in the future." />
+      )}
+    </>
+  );
+}
+
+export function Login() {
+  const { login, isAdmin } = useApp();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (isAdmin) navigate('/');
+  }, [isAdmin, navigate]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await login(email, password);
+    } catch (err) {
+      setError(err.status ? err.message : 'The API is not running. Start the server to sign in.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader back title="Admin sign in" />
+      <form className="form login-form" onSubmit={submit}>
+        <Logo size={40} />
+        <h2 className="login-title">Sign in to DevX</h2>
+        {isOffline() && <div className="form-error">Offline mode: the API isn't reachable, so sign-in won't work.</div>}
+        <label className="field">
+          <span>Email</span>
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+        </label>
+        <label className="field">
+          <span>Password</span>
+          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </label>
+        {error && <div className="form-error">{error}</div>}
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </>
+  );
+}
+
+export function NotFound() {
+  return (
+    <>
+      <PageHeader back title="Not found" />
+      <Empty title="This page doesn't exist" body="Try searching for something else." />
+    </>
+  );
+}

@@ -1,0 +1,121 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, getToken, setToken } from './api.js';
+import { profile as defaultProfile } from './config/profile.js';
+
+/** Saved profile fields override the defaults; empty strings mean "cleared". */
+function mergeProfile(saved) {
+  const merged = { ...defaultProfile };
+  for (const [k, v] of Object.entries(saved || {})) {
+    if (v === undefined || v === null) continue;
+    if (Array.isArray(v) && v.length === 0 && (k === 'stats' || k === 'stack')) continue;
+    merged[k] = v;
+  }
+  merged.avatar ||= null;
+  merged.banner ||= null;
+  return merged;
+}
+
+const AppContext = createContext(null);
+
+function readBookmarks() {
+  try {
+    return JSON.parse(localStorage.getItem('devx-bookmarks') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+export function AppProvider({ children }) {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'dark');
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [bookmarks, setBookmarks] = useState(readBookmarks);
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [feedVersion, setFeedVersion] = useState(0);
+  const [profile, setProfile] = useState(defaultProfile);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  useEffect(() => {
+    api
+      .profile()
+      .then((saved) => setProfile(mergeProfile(saved)))
+      .catch(() => {})
+      .finally(() => setProfileLoaded(true));
+  }, []);
+
+  const saveProfile = useCallback(async (updates) => {
+    const saved = await api.updateProfile(updates);
+    const merged = mergeProfile(saved);
+    setProfile(merged);
+    return merged;
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('devx-theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('devx-bookmarks', JSON.stringify(bookmarks));
+    } catch {
+      /* ignore */
+    }
+  }, [bookmarks]);
+
+  useEffect(() => {
+    if (!getToken()) return;
+    api
+      .me()
+      .then(() => setIsAdmin(true))
+      .catch(() => setToken(null));
+  }, []);
+
+  const login = useCallback(async (email, password) => {
+    const { token } = await api.login(email, password);
+    setToken(token);
+    setIsAdmin(true);
+  }, []);
+
+  const logout = useCallback(() => {
+    setToken(null);
+    setIsAdmin(false);
+  }, []);
+
+  const toggleBookmark = useCallback(
+    (id) => setBookmarks((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id])),
+    []
+  );
+
+  const value = useMemo(
+    () => ({
+      theme,
+      toggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
+      isAdmin,
+      login,
+      logout,
+      bookmarks,
+      toggleBookmark,
+      composeOpen,
+      setComposeOpen,
+      drawerOpen,
+      setDrawerOpen,
+      feedVersion,
+      refreshFeed: () => setFeedVersion((v) => v + 1),
+      profile,
+      profileLoaded,
+      saveProfile,
+    }),
+    [theme, isAdmin, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export const useApp = () => useContext(AppContext);
+/** The current public profile (defaults merged with what's saved on the server). */
+export const useProfile = () => useContext(AppContext).profile;
