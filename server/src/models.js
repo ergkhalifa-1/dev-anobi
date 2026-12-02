@@ -86,6 +86,7 @@ const profileSchema = new Schema(
     status: { label: { type: String, maxlength: 40 }, detail: { type: String, maxlength: 80 } },
     stats: [{ _id: false, value: { type: Number, min: 0 }, label: { type: String, maxlength: 20 } }],
     stack: [{ _id: false, name: { type: String, maxlength: 30 }, area: { type: String, maxlength: 30 } }],
+    stackSynced: { type: Boolean, default: false }, // one-time catch-up from roles/projects done
     about: { type: String, trim: true, maxlength: 2000 },
     experience: [
       {

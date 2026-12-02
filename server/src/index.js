@@ -9,6 +9,7 @@ import companies from './companies.js';
 import { startScheduler } from './github/sync.js';
 import { connectDb, disconnectDb } from './db.js';
 import { seedDatabase } from './seed.js';
+import { backfillStack } from './stack.js';
 
 const { PORT = 5000, CLIENT_ORIGIN = 'http://localhost:5173' } = process.env;
 
@@ -45,6 +46,7 @@ try {
   // The embedded dev DB starts empty, so seed it automatically.
   if (embedded) await seedDatabase();
   await importLegacyUploads();
+  await backfillStack();
   await startScheduler();
   app.listen(PORT, () => console.log(`DevX API on http://localhost:${PORT}${embedded ? ' (embedded MongoDB)' : ''}`));
 } catch (err) {

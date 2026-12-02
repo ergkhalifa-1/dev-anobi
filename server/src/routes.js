@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { User, Post, Project, Message, Profile } from './models.js';
 import { signToken, optionalAuth, requireAdmin } from './auth.js';
+import { addToStack, newItems, skillsOf } from './stack.js';
 
 const router = Router();
 
@@ -195,7 +196,9 @@ router.post(
     const base = slugify(data.name);
     let slug = base;
     for (let i = 2; await Project.exists({ slug }); i++) slug = `${base}-${i}`;
-    res.status(201).json(await Project.create({ ...data, slug }));
+    const project = await Project.create({ ...data, slug });
+    await addToStack(project.stack);
+    res.status(201).json(project);
   })
 );
 
@@ -205,8 +208,11 @@ router.patch(
   wrap(async (req, res) => {
     const { data, error } = cleanProject(req.body, true);
     if (error) return res.status(400).json({ error });
+    const before = await Project.findById(req.params.id).lean();
+    if (!before) return res.status(404).json({ error: 'Project not found' });
     const project = await Project.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
     if (!project) return res.status(404).json({ error: 'Project not found' });
+    if (data.stack) await addToStack(newItems(before.stack, data.stack));
     res.json(project);
   })
 );
@@ -238,7 +244,7 @@ function isValidTimezone(tz) {
 
 function toClientProfile(doc) {
   if (!doc) return {};
-  const { _id, __v, key, createdAt, ...rest } = doc.toObject();
+  const { _id, __v, key, createdAt, stackSynced, ...rest } = doc.toObject();
   return rest;
 }
 
@@ -282,9 +288,15 @@ router.patch(
       if (badUrl) return res.status(400).json({ error: `“${badUrl.company}”: website must start with http:// or https://` });
       update.experience = update.experience.map((e) => ({ ...e, skills: (e.skills || []).slice(0, 15) }));
     }
-    if (Array.isArray(update.stack)) update.stack = update.stack.slice(0, 20);
+    if (Array.isArray(update.stack)) update.stack = update.stack.slice(0, 50);
     if (Array.isArray(update.stats)) update.stats = update.stats.slice(0, 4);
-    const doc = await Profile.findOneAndUpdate({ key: 'main' }, { $set: update }, { new: true, upsert: true, runValidators: true });
+    const before = 'experience' in update ? await Profile.findOne({ key: 'main' }).lean() : null;
+    let doc = await Profile.findOneAndUpdate({ key: 'main' }, { $set: update }, { new: true, upsert: true, runValidators: true });
+    if ('experience' in update) {
+      // Newly added role skills join the tech stack.
+      const added = await addToStack(newItems(skillsOf(before?.experience), skillsOf(update.experience)));
+      if (added.length) doc = await Profile.findOne({ key: 'main' });
+    }
     res.json(toClientProfile(doc));
   })
 );

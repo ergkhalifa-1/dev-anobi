@@ -172,7 +172,7 @@ function ProjectForm({ initial, onClose, onSaved, onDeleted }) {
   }));
   const isNew = !initial?._id;
   const [share, setShare] = useState(true); // new projects: also post a card to the timeline
-  const { refreshFeed } = useApp();
+  const { refreshFeed, reloadProfile } = useApp();
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState('');
@@ -226,6 +226,7 @@ function ProjectForm({ initial, onClose, onSaved, onDeleted }) {
           .then(() => refreshFeed?.())
           .catch(() => {});
       }
+      reloadProfile?.(); // the server may have added new technologies to the tech stack
       onSaved(saved);
     } catch (err) {
       setError(err.message);

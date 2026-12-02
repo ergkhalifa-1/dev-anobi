@@ -35,13 +35,19 @@ export function AppProvider({ children }) {
   const [profile, setProfile] = useState(defaultProfile);
   const [profileLoaded, setProfileLoaded] = useState(false);
 
+  /** Re-read the profile (e.g. after the server added technologies to the stack). */
+  const reloadProfile = useCallback(
+    () =>
+      api
+        .profile()
+        .then((saved) => setProfile(mergeProfile(saved)))
+        .catch(() => {}),
+    []
+  );
+
   useEffect(() => {
-    api
-      .profile()
-      .then((saved) => setProfile(mergeProfile(saved)))
-      .catch(() => {})
-      .finally(() => setProfileLoaded(true));
-  }, []);
+    reloadProfile().finally(() => setProfileLoaded(true));
+  }, [reloadProfile]);
 
   const saveProfile = useCallback(async (updates) => {
     const saved = await api.updateProfile(updates);
@@ -109,8 +115,9 @@ export function AppProvider({ children }) {
       profile,
       profileLoaded,
       saveProfile,
+      reloadProfile,
     }),
-    [theme, isAdmin, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile]
+    [theme, isAdmin, login, logout, bookmarks, toggleBookmark, composeOpen, drawerOpen, feedVersion, profile, profileLoaded, saveProfile, reloadProfile]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
