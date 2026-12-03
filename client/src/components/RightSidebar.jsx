@@ -52,6 +52,7 @@ export default function RightSidebar() {
   const location = useLocation();
   const onProfile = location.pathname === `/${profile.handle}`;
   const onExplore = location.pathname === '/explore';
+  const onHome = location.pathname === '/';
   const [projects, setProjects] = useState([]);
   const [activity, setActivity] = useState(null);
   const { feedVersion } = useApp();
@@ -142,30 +143,33 @@ export default function RightSidebar() {
         </div>
       </Widget>
 
-      <Widget
-        title="GitHub activity"
-        footer={
-          <Link to="/github" className="widget-more">
-            Show more
-          </Link>
-        }
-      >
-        {activity && !activity.length && <p className="widget-body-text">No commits synced yet.</p>}
-        {(activity || []).map((a) => {
-          const Row = a.url ? 'a' : 'div';
-          return (
-            <Row key={a.id} className="widget-row activity" {...(a.url ? { href: a.url, target: '_blank', rel: 'noreferrer' } : {})}>
-              <GitCommitHorizontal size={18} className="muted" />
-              <span className="activity-text">
-                <span className="row-title">{a.repo}</span>
-                <span className="row-sub">
-                  {a.label} · {relTime(a.createdAt)}
+      {/* No commits on the homepage: it shows only posts and projects. */}
+      {!onHome && (
+        <Widget
+          title="GitHub activity"
+          footer={
+            <Link to="/github" className="widget-more">
+              Show more
+            </Link>
+          }
+        >
+          {activity && !activity.length && <p className="widget-body-text">No commits synced yet.</p>}
+          {(activity || []).map((a) => {
+            const Row = a.url ? 'a' : 'div';
+            return (
+              <Row key={a.id} className="widget-row activity" {...(a.url ? { href: a.url, target: '_blank', rel: 'noreferrer' } : {})}>
+                <GitCommitHorizontal size={18} className="muted" />
+                <span className="activity-text">
+                  <span className="row-title">{a.repo}</span>
+                  <span className="row-sub">
+                    {a.label} · {relTime(a.createdAt)}
+                  </span>
                 </span>
-              </span>
-            </Row>
-          );
-        })}
-      </Widget>
+              </Row>
+            );
+          })}
+        </Widget>
+      )}
 
       <Widget title="Contact">
         <Link to="/messages" className="widget-row activity">

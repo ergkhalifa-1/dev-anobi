@@ -1461,3 +1461,157 @@ a.small-link:hover {
 .stacked-form .field {
   align-self: stretch;
 }
+
+/* ---------- Composer tools: emoji, link, code ---------- */
+.composer-tools {
+  align-items: center;
+}
+.composer-tools .icon-btn.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.emoji-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.emoji-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -8px;
+  z-index: 40;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.emoji-tabs {
+  display: flex;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.emoji-tabs button {
+  flex: 1;
+  padding: 6px 0;
+  border-radius: 8px;
+  font-size: 18px;
+  opacity: 0.55;
+}
+.emoji-tabs button.active,
+.emoji-tabs button:hover {
+  opacity: 1;
+  background: var(--bg-hover);
+}
+.emoji-group-name {
+  margin: 8px 4px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  max-height: 200px;
+  overflow-y: auto;
+}
+.emoji-grid button {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  font-size: 22px;
+  line-height: 1;
+}
+.emoji-grid button:hover,
+.emoji-grid button:focus-visible {
+  background: var(--bg-hover);
+}
+.composer-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.composer-link input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  outline: 0;
+}
+.composer-link input:focus {
+  border-color: var(--accent);
+}
+.composer-link-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---------- Post text: code and link previews ---------- */
+.inline-code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+.code-block {
+  margin: 8px 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-input);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 20px;
+  white-space: pre;
+  cursor: text;
+}
+.code-block code {
+  font: inherit;
+}
+.link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  transition: background 0.2s;
+}
+.link-card:hover {
+  background: var(--bg-hover);
+}
+.link-card-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 6px;
+  border-radius: 8px;
+  background: #fff;
+}
+.link-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.link-card-host {
+  font-weight: 700;
+}
+.link-card-path {
+  color: var(--text-2);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link-card-arrow {
+  flex-shrink: 0;
+  color: var(--text-2);
+}

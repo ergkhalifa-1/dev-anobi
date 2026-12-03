@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Menu, X } from 'lucide-react';
 import { initials } from '../config/profile.js';
 import { useApp, useProfile } from '../state.jsx';
@@ -160,16 +160,49 @@ export function compact(n = 0) {
 }
 
 /** Turns #tags and URLs in post text into links. */
-export function RichText({ text }) {
-  const parts = text.split(/(#\w+|https?:\/\/\S+)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith('#')) return <span key={i} className="link">{part}</span>;
-    if (/^https?:\/\//.test(part))
+/** First web link in a text (for link preview cards), or null. */
+export const firstUrl = (text = '') => text.replace(/```[\s\S]*?```/g, '').match(/https?:\/\/[^\s<>"')\]]+/)?.[0] || null;
+
+const stop = (e) => e.stopPropagation();
+
+/** Links, #hashtags and `inline code` inside ordinary text. */
+function InlineText({ text, keyBase }) {
+  return text.split(/(`[^`\n]+`|https?:\/\/[^\s<>"')\]]+|#[A-Za-z0-9_]+)/g).map((part, i) => {
+    const key = `${keyBase}-${i}`;
+    if (/^`[^`]+`$/.test(part)) return <code key={key} className="inline-code">{part.slice(1, -1)}</code>;
+    if (/^https?:\/\//.test(part)) {
+      const shown = part.replace(/^https?:\/\/(www\.)?/, '');
       return (
-        <a key={i} className="link" href={part} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-          {part.replace(/^https?:\/\//, '')}
+        <a key={key} className="link" href={part} target="_blank" rel="noopener noreferrer nofollow" onClick={stop} title={part}>
+          {shown.length > 40 ? `${shown.slice(0, 38)}…` : shown}
         </a>
       );
+    }
+    if (/^#[A-Za-z0-9_]+$/.test(part)) {
+      return (
+        <Link key={key} className="link" to={`/explore?q=${encodeURIComponent(part)}`} onClick={stop}>
+          {part}
+        </Link>
+      );
+    }
     return part;
+  });
+}
+
+/**
+ * Post text: ```code blocks```, `inline code`, links and #hashtags. React
+ * escapes everything, so text is never treated as HTML.
+ */
+export function RichText({ text = '' }) {
+  return text.split(/(```[\w+-]*\n?[\s\S]*?```)/g).map((chunk, i) => {
+    const fence = chunk.match(/^```([\w+-]*)\n?([\s\S]*?)```$/);
+    if (fence) {
+      return (
+        <pre key={i} className="code-block" data-lang={fence[1] || undefined} onClick={stop}>
+          <code>{fence[2].replace(/\n$/, '')}</code>
+        </pre>
+      );
+    }
+    return <InlineText key={i} text={chunk} keyBase={i} />;
   });
 }

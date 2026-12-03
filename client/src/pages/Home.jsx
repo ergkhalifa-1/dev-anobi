@@ -36,7 +36,8 @@ export default function Home() {
               <Composer placeholder={`What are you building, ${profile.name.split(' ')[0]}?`} />
             </div>
           )}
-          <Feed includeCommits />
+          {/* Only what you post (updates, projects, lessons); GitHub commits live on the GitHub page. */}
+          <Feed filter={(p) => p.kind !== 'repo'} emptyTitle="No posts yet" emptyBody="Posts and project updates will appear here." />
         </>
       )}
       {tab === 'Projects' && <ProjectList />}

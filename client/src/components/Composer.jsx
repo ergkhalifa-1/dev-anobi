@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Code2, Globe2, Image as ImageIcon, ListChecks, Smile, X } from 'lucide-react';
+import { Code2, Globe2, Hash, Image as ImageIcon, Link2, Smile, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../state.jsx';
 import { Avatar } from './ui.jsx';
+import EmojiPicker from './EmojiPicker.jsx';
 
-const MAX = 280;
+const MAX_POST = 1000; // posts (the server allows up to 2000)
+const MAX_REPLY = 280; // replies, like X
 const MAX_IMAGES = 4;
 const MAX_BYTES = 5 * 1024 * 1024;
 const ACCEPT = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -16,12 +18,19 @@ const KINDS = [
   ['announcement', 'Announcement'],
 ];
 
-/** Post composer. Visitors see it too; submitting asks them to sign in. */
+/**
+ * Post composer (admin) and reply box (anyone). Tools: pictures, emoji, link,
+ * code snippet and hashtag. Text is inserted at the cursor.
+ */
 export default function Composer({ inModal = false, onPosted, placeholder = "What's happening?", replyTo }) {
   const { isAdmin, refreshFeed } = useApp();
+  const MAX = replyTo ? MAX_REPLY : MAX_POST;
   const navigate = useNavigate();
   const fileInput = useRef(null);
+  const textRef = useRef(null);
   const [text, setText] = useState('');
+  const [tool, setTool] = useState(null); // 'emoji' | 'link' | null
+  const [link, setLink] = useState({ url: '', label: '' });
   const [kind, setKind] = useState('post');
   const [authorName, setAuthorName] = useState('');
   // Each attachment: { id, preview (object URL), url (once uploaded), error }
@@ -61,6 +70,51 @@ export default function Composer({ inModal = false, onPosted, placeholder = "Wha
     setFocused(true);
   };
 
+  /** Insert text at the cursor (or replace the selection); `wrap` surrounds the selection instead. */
+  const resize = (el) => {
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  const insert = (snippet, { wrap, cursorOffset } = {}) => {
+    const el = textRef.current;
+    const start = el ? el.selectionStart : text.length;
+    const end = el ? el.selectionEnd : text.length;
+    const selected = text.slice(start, end);
+    const piece = wrap ? `${wrap[0]}${selected || wrap[2] || ''}${wrap[1]}` : snippet;
+    const next = text.slice(0, start) + piece + text.slice(end);
+    setText(next);
+    setFocused(true);
+    // Put the cursor after the inserted text (or inside the code block when it was empty).
+    const caret = start + (cursorOffset != null && !selected ? cursorOffset : piece.length);
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(caret, caret);
+      resize(el);
+    });
+  };
+  const spaced = (s) => {
+    const before = text.slice(0, textRef.current?.selectionStart ?? text.length);
+    return (before && !/\s$/.test(before) ? ' ' : '') + s;
+  };
+
+  const addLink = (e) => {
+    e.preventDefault();
+    let url = link.url.trim();
+    if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+    try {
+      const u = new URL(url);
+      if (!u.hostname.includes('.')) throw new Error();
+    } catch {
+      setError('That doesn’t look like a web address.');
+      return;
+    }
+    setError('');
+    insert(spaced(link.label.trim() ? `${link.label.trim()}: ${url} ` : `${url} `));
+    setLink({ url: '', label: '' });
+    setTool(null);
+  };
+
   const removeImage = (id) =>
     setImages((list) => {
       const gone = list.find((i) => i.id === id);
@@ -86,6 +140,8 @@ export default function Composer({ inModal = false, onPosted, placeholder = "Wha
             tags: (text.match(/#(\w+)/g) || []).map((t) => t.slice(1)),
           });
       setText('');
+      setTool(null);
+      if (textRef.current) textRef.current.style.height = 'auto'; // shrink back after posting
       images.forEach((i) => URL.revokeObjectURL(i.preview));
       setImages([]);
       onPosted?.(result);
@@ -127,6 +183,7 @@ export default function Composer({ inModal = false, onPosted, placeholder = "Wha
           />
         )}
         <textarea
+          ref={textRef}
           className="composer-input"
           placeholder={placeholder}
           value={text}
@@ -134,8 +191,7 @@ export default function Composer({ inModal = false, onPosted, placeholder = "Wha
           onFocus={() => setFocused(true)}
           onChange={(e) => {
             setText(e.target.value);
-            e.target.style.height = 'auto';
-            e.target.style.height = `${e.target.scrollHeight}px`;
+            resize(e.target);
           }}
           onPaste={(e) => {
             if (!canAttach) return;
@@ -166,6 +222,35 @@ export default function Composer({ inModal = false, onPosted, placeholder = "Wha
               </div>
             ))}
           </div>
+        )}
+
+        {tool === 'link' && (
+          <form className="composer-link" onSubmit={addLink}>
+            <input
+              autoFocus
+              inputMode="url"
+              placeholder="https://… (link address)"
+              aria-label="Link address"
+              maxLength={500}
+              value={link.url}
+              onChange={(e) => setLink((l) => ({ ...l, url: e.target.value }))}
+            />
+            <input
+              placeholder="Text before the link (optional)"
+              aria-label="Link text"
+              maxLength={80}
+              value={link.label}
+              onChange={(e) => setLink((l) => ({ ...l, label: e.target.value }))}
+            />
+            <div className="composer-link-actions">
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setTool(null)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary btn-sm" disabled={!link.url.trim()}>
+                Add link
+              </button>
+            </div>
+          </form>
         )}
 
         {focused && !replyTo && (
@@ -199,13 +284,55 @@ export default function Composer({ inModal = false, onPosted, placeholder = "Wha
                 >
                   <ImageIcon size={20} />
                 </button>
-                {[Code2, ListChecks, Smile].map((Icon, i) => (
-                  <button key={i} className="icon-btn accent small" type="button" aria-label="Coming soon" disabled>
-                    <Icon size={20} />
-                  </button>
-                ))}
+                <button
+                  className={`icon-btn accent small ${tool === 'link' ? 'active' : ''}`}
+                  type="button"
+                  aria-label="Add a link"
+                  title="Add a link"
+                  disabled={!isAdmin}
+                  onClick={() => setTool((t) => (t === 'link' ? null : 'link'))}
+                >
+                  <Link2 size={20} />
+                </button>
+                <button
+                  className="icon-btn accent small"
+                  type="button"
+                  aria-label="Add a code snippet"
+                  title="Code snippet (wraps selected text)"
+                  disabled={!isAdmin}
+                  onClick={() => {
+                    const before = text.slice(0, textRef.current?.selectionStart ?? text.length);
+                    const lead = before && !before.endsWith('\n') ? '\n' : '';
+                    insert('', { wrap: [`${lead}\`\`\`\n`, '\n```\n', ''], cursorOffset: lead.length + 4 });
+                  }}
+                >
+                  <Code2 size={20} />
+                </button>
+                <button
+                  className="icon-btn accent small"
+                  type="button"
+                  aria-label="Add a hashtag"
+                  title="Hashtag"
+                  disabled={!isAdmin}
+                  onClick={() => insert(spaced('#'))}
+                >
+                  <Hash size={20} />
+                </button>
               </>
             )}
+            <span className="emoji-anchor">
+              <button
+                className={`icon-btn accent small ${tool === 'emoji' ? 'active' : ''}`}
+                type="button"
+                aria-label="Add an emoji"
+                title="Emoji"
+                aria-expanded={tool === 'emoji'}
+                onClick={() => setTool((t) => (t === 'emoji' ? null : 'emoji'))}
+              >
+                <Smile size={20} />
+              </button>
+              {tool === 'emoji' && <EmojiPicker onPick={(e) => insert(e)} onClose={() => setTool(null)} />}
+            </span>
           </div>
           <div className="composer-submit">
             {text.length > 0 && (

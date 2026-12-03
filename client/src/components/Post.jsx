@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   BarChart2,
   Bookmark,
+  ExternalLink,
   GitCommitHorizontal,
   GitBranch,
   Heart,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp, useProfile } from '../state.jsx';
-import { Avatar, Verified, RichText, compact, relTime } from './ui.jsx';
+import { Avatar, Verified, RichText, compact, firstUrl, relTime } from './ui.jsx';
 import { ProjectCard } from './Projects.jsx';
 
 const KIND_LABEL = {
@@ -26,6 +27,32 @@ const KIND_LABEL = {
   announcement: 'Announcement',
 };
 
+
+/**
+ * Compact preview for a link in a post: site icon, site name and address.
+ * Built from the link itself (no request to the linked site).
+ */
+function LinkCard({ url }) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const host = u.hostname.replace(/^www\./, '');
+  const path = `${u.pathname}${u.search}`.replace(/\/$/, '');
+  return (
+    <a className="embed link-card" href={u.href} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => e.stopPropagation()}>
+      <img className="link-card-icon" src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`} alt="" loading="lazy" />
+      <span className="link-card-text">
+        <span className="link-card-host">{host}</span>
+        <span className="link-card-path">{path || u.href.replace(/^https?:\/\//, '')}</span>
+      </span>
+      <ExternalLink size={16} className="link-card-arrow" />
+    </a>
+  );
+}
 
 function RepoCard({ repo }) {
   return (
@@ -76,6 +103,8 @@ export default function Post({ post, detail = false, onDeleted }) {
   const [reposted, setReposted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [lightbox, setLightbox] = useState(null);
+  const inText = new Set(((post.text || '').match(/#[A-Za-z0-9_]+/g) || []).map((t) => t.slice(1).toLowerCase()));
+  const extraTags = (post.tags || []).filter((t) => !inText.has(t.toLowerCase()));
   const bookmarked = bookmarks.includes(post.id);
 
   const like = async () => {
@@ -182,17 +211,21 @@ export default function Post({ post, detail = false, onDeleted }) {
           <div className={`post-text ${detail ? 'large' : ''}`}>
             <RichText text={post.text} />
           </div>
-          {post.tags?.length > 0 && (
+          {/* Tags already written in the text are linked there; only show extra ones. */}
+          {extraTags.length > 0 && (
             <div className="post-tags">
-              {post.tags.map((t) => (
-                <span key={t} className="link">
+              {extraTags.map((t) => (
+                <Link key={t} className="link" to={`/explore?q=${encodeURIComponent(`#${t}`)}`} onClick={(e) => e.stopPropagation()}>
                   #{t}
-                </span>
+                </Link>
               ))}
             </div>
           )}
           {post.images?.length > 0 && <MediaGrid images={post.images} onOpen={setLightbox} />}
           {post.project && typeof post.project === 'object' && <ProjectCard project={post.project} />}
+          {!post.images?.length && !(post.project && typeof post.project === 'object') && firstUrl(post.text) && (
+            <LinkCard url={firstUrl(post.text)} />
+          )}
           {post.repo && <RepoCard repo={post.repo} />}
 
           {detail && (
