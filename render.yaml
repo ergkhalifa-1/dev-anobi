@@ -8,7 +8,8 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    buildCommand: cd client && npm ci && npm run build && cd ../server && npm ci --omit=dev
+    # --include=dev: NODE_ENV=production would otherwise skip Vite (a dev tool needed to build the site)
+    buildCommand: cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --omit=dev
     startCommand: cd server && npm start
     healthCheckPath: /api/health
     autoDeploy: true
