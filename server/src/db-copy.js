@@ -4,7 +4,7 @@
 // Documents keep their ids; anything already in the target is left alone.
 import 'dotenv/config';
 import mongoose from 'mongoose';
-import { ensureSrvDns } from './dnsfix.js';
+import { resolveMongoUri } from './dnsfix.js';
 
 const source = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/devx';
 const target = (process.argv[2] || process.env.ATLAS_URI || '').trim();
@@ -27,7 +27,10 @@ if (target === source) {
   process.exit(1);
 }
 
-await ensureSrvDns(target);
+const targetUri = await resolveMongoUri(target).catch((err) => {
+  console.error(err.message);
+  process.exit(1);
+});
 
 // Short-lived records that shouldn't be copied.
 const SKIP = new Set(['webhookdeliveries']);
@@ -36,7 +39,7 @@ const from = await mongoose.createConnection(source, { serverSelectionTimeoutMS:
   console.error(`Can't reach the local database (${redact(source)}). Is "npm run dev" running in server/?\n${err.message}`);
   process.exit(1);
 });
-const to = await mongoose.createConnection(target, { serverSelectionTimeoutMS: 15000 }).asPromise().catch((err) => {
+const to = await mongoose.createConnection(targetUri, { serverSelectionTimeoutMS: 20000 }).asPromise().catch((err) => {
   console.error(`Can't reach the target database (${redact(target)}).\nCheck the username/password and that Atlas Network Access allows your IP.\n${err.message}`);
   process.exit(1);
 });

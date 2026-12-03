@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { ensureSrvDns } from './dnsfix.js';
+import { resolveMongoUri } from './dnsfix.js';
 
 const DATA_DIR = fileURLToPath(new URL('../.data/db', import.meta.url));
 const LOG_FILE = fileURLToPath(new URL('../.data/mongod.log', import.meta.url));
@@ -75,8 +75,8 @@ export async function connectDb() {
   }
 
   try {
-    await ensureSrvDns(uri);
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: uri.startsWith('mongodb+srv://') ? 15000 : 3000 });
+    const connectUri = await resolveMongoUri(uri);
+    await mongoose.connect(connectUri, { serverSelectionTimeoutMS: uri.startsWith('mongodb+srv://') ? 20000 : 3000 });
     return { uri, embedded: started };
   } catch (err) {
     if (!devFallbackAllowed()) throw friendly(err, uri);
