@@ -11,7 +11,7 @@ import github from './github/routes.js';
 import companies from './companies.js';
 import { startScheduler } from './github/sync.js';
 import { connectDb, disconnectDb } from './db.js';
-import { migrateProjectStatuses, seedDatabase } from './seed.js';
+import { ensureAdmin, migrateProjectStatuses, seedDatabase } from './seed.js';
 import { backfillStack } from './stack.js';
 import { checkEnvironment, csrfGuard, rateLimit, sanitizeInput, securityHeaders } from './security.js';
 
@@ -106,6 +106,9 @@ try {
   const { embedded } = await connectDb();
   // The embedded dev DB starts empty, so seed it automatically.
   if (embedded) await seedDatabase();
+  // Hosted (e.g. Render, no shell): create the admin from ADMIN_EMAIL/ADMIN_PASSWORD
+  // if it doesn't exist yet. An existing account is never changed here.
+  else await ensureAdmin();
   await migrateProjectStatuses();
   await importLegacyUploads();
   await backfillStack();

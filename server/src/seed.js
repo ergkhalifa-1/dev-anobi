@@ -30,6 +30,11 @@ export async function ensureAdmin({ reset = false } = {}) {
     return;
   }
   const email = ADMIN_EMAIL.toLowerCase().trim();
+  if (/@example\.(com|org|net)$/.test(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    console.error('ADMIN_EMAIL is a sample/placeholder address. Use your real email. Admin not saved.');
+    process.exitCode = 1;
+    return;
+  }
   const existing = await User.findOne({ email });
   if (existing && !reset) {
     console.log(`Admin account exists: ${email} (password unchanged; use npm run admin:reset to replace it)`);

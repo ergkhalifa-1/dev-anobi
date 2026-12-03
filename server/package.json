@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
@@ -11,12 +14,13 @@
     "admin:reset": "node src/seed.js --reset-admin",
     "secrets": "node src/secrets.js",
     "db:stop": "node src/stop-db.js",
+    "db:copy": "node src/db-copy.js",
     "audit": "npm audit --omit=dev"
   },
   "dependencies": {
     "bcryptjs": "2.4.3",
     "cors": "2.8.6",
-    "dotenv": "16.6.1",
+    "dotenv": "^16.6.1",
     "express": "4.22.3",
     "jsonwebtoken": "9.0.3",
     "mongoose": "8.24.12"
