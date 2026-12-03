@@ -22,7 +22,8 @@ export function checkEnvironment() {
     warnings.push('ADMIN_PASSWORD is weak: use 12+ characters with upper and lower case letters, a number and a symbol.');
   }
   if (isProd()) {
-    if (!e.MONGO_URI) problems.push('MONGO_URI must be set in production.');
+    if (!e.MONGO_URI) problems.push('MONGO_URI must be set in production (your MongoDB Atlas address, including /devx).');
+    else if (/<db_username>|<db_password>/.test(e.MONGO_URI)) problems.push('MONGO_URI still contains <db_username>/<db_password>: put your Atlas user in, without the < > brackets.');
     else if (/^mongodb:\/\/(localhost|127\.|\[::1\])/.test(e.MONGO_URI) && !/@/.test(e.MONGO_URI)) {
       warnings.push('MONGO_URI points at a local MongoDB without a username/password.');
     }

@@ -16,7 +16,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
-        value: "22"
+        value: "24"
       - key: TRUST_PROXY
         value: "1"
       - key: PORTFOLIO_TIMEZONE

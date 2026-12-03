@@ -25,7 +25,7 @@ for (const w of env.warnings) console.warn(`[security] ${w}`);
 if (env.problems.length) {
   for (const p of env.problems) console.error(`[security] ${p}`);
   if (isProd || !process.env.JWT_SECRET) {
-    console.error('Fix the settings above in server/.env, then start again.');
+    console.error('Fix the settings above (server/.env locally, or Environment on your host, e.g. Render), then start again.');
     process.exit(1);
   }
 }
