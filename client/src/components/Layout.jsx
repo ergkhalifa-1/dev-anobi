@@ -20,6 +20,7 @@ import {
 import { useApp, useProfile } from '../state.jsx';
 import { Avatar, Modal, Verified } from './ui.jsx';
 import Composer from './Composer.jsx';
+import { InstallBanner, InstallMenuItem } from './InstallApp.jsx';
 import RightSidebar from './RightSidebar.jsx';
 
 /**
@@ -60,6 +61,7 @@ function MoreMenu({ onClose }) {
         {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
         {theme === 'dark' ? 'Light mode' : 'Dark mode'}
       </button>
+      <InstallMenuItem onDone={onClose} />
       {/* No sign-in link for visitors: the admin signs in at /login directly. */}
       {isAdmin && (
         <button
@@ -164,6 +166,7 @@ function MobileDrawer() {
             {theme === 'dark' ? <Sun size={24} /> : <Moon size={24} />}
             {theme === 'dark' ? 'Light mode' : 'Dark mode'}
           </button>
+          <InstallMenuItem iconSize={24} onDone={() => setDrawerOpen(false)} />
           {isAdmin && (
             <button
               onClick={() => {
@@ -223,6 +226,7 @@ export default function Layout({ children }) {
           )}
           {children}
         </main>
+        <InstallBanner />
         <RightSidebar />
       </div>
       <BottomNav />

@@ -1,0 +1,24 @@
+{
+  "name": "Dev Anobi",
+  "short_name": "Dev Anobi",
+  "description": "Asare Alex Anobi: developer portfolio, projects and build logs.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "en",
+  "categories": ["portfolio", "developer", "productivity"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Projects", "short_name": "Projects", "url": "/explore", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "GitHub activity", "short_name": "GitHub", "url": "/github", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

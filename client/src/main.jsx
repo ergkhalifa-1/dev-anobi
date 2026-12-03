@@ -5,6 +5,9 @@ import { AppProvider } from './state.jsx';
 import App from './App.jsx';
 import './styles.css';
 import './github.css';
+import { registerPWA } from './pwa.js';
+
+registerPWA(); // installable app + offline support (service worker in production builds)
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

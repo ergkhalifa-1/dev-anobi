@@ -1615,3 +1615,73 @@ a.small-link:hover {
   flex-shrink: 0;
   color: var(--text-2);
 }
+
+/* ---------- Installable app ---------- */
+.install-banner {
+  display: none;
+}
+@media (max-width: 500px) {
+  .install-banner {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(61px + env(safe-area-inset-bottom));
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--bg);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    animation: install-in 0.25s ease-out;
+  }
+}
+@keyframes install-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+.install-banner-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+.install-banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 18px;
+}
+.install-banner-text span {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 20px;
+}
+.install-steps ol {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.inline-icon {
+  vertical-align: -3px;
+  color: var(--accent);
+}
+/* Opened from the home screen: no browser bar, so respect the phone's safe areas. */
+@media (display-mode: standalone) {
+  .bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
