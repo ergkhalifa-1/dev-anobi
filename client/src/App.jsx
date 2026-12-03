@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useApp } from './state.jsx';
 import { Spinner } from './components/ui.jsx';
 import Layout from './components/Layout.jsx';
+import Splash from './components/Splash.jsx';
 import Home from './pages/Home.jsx';
 import Profile from './pages/Profile.jsx';
 import Explore from './pages/Explore.jsx';
@@ -26,6 +27,8 @@ export default function App() {
   // Until the saved profile loads, an unknown path may be the (renamed) profile.
   const { profile, profileLoaded } = useApp();
   return (
+    <>
+    <Splash />
     <Layout>
       <Routes>
         {/* Public */}
@@ -46,5 +49,6 @@ export default function App() {
         <Route path="*" element={profileLoaded ? <NotFound /> : <Spinner />} />
       </Routes>
     </Layout>
+    </>
   );
 }

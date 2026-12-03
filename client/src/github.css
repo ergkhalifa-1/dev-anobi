@@ -1685,3 +1685,129 @@ a.small-link:hover {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* ---------- App launch splash (animated logo) ---------- */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  animation: splash-out 0.45s ease-in 1.45s forwards;
+}
+.splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.splash-logo {
+  overflow: visible;
+  animation: splash-pulse 0.5s ease-in-out 0.95s;
+}
+/* 1. The blue chevron draws itself, dropping in slightly */
+.splash-chevron {
+  fill: none;
+  stroke: #2f5bff;
+  stroke-width: 36;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation:
+    splash-draw 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards,
+    splash-drop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both,
+    splash-glow 0.5s ease-in-out 0.95s;
+}
+/* 2. The bars grow out from the centre, one after the other */
+.splash-bar {
+  stroke: var(--text);
+  stroke-width: 32;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleX(0);
+  animation: splash-grow 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+.splash-bar-1 {
+  animation-delay: 0.45s;
+}
+.splash-bar-2 {
+  animation-delay: 0.62s;
+}
+/* 3. The name fades up */
+.splash-name {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: splash-name 0.45s ease-out 0.85s forwards;
+}
+@keyframes splash-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes splash-drop {
+  from {
+    transform: translateY(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes splash-grow {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes splash-pulse {
+  50% {
+    transform: scale(1.08);
+  }
+}
+@keyframes splash-glow {
+  50% {
+    filter: drop-shadow(0 0 18px rgba(47, 91, 255, 0.75));
+  }
+}
+@keyframes splash-name {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* 4. Zoom gently away to reveal the app */
+@keyframes splash-out {
+  to {
+    opacity: 0;
+    transform: scale(1.12);
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash,
+  .splash-logo,
+  .splash-chevron,
+  .splash-bar,
+  .splash-name {
+    animation: none !important;
+  }
+  .splash-chevron {
+    stroke-dashoffset: 0;
+  }
+  .splash-bar {
+    transform: none;
+  }
+  .splash-name {
+    opacity: 1;
+    transform: none;
+  }
+}
